@@ -9,6 +9,11 @@ const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9*]/g, '');
 export function matchBrand(maker: string, brands: string[]): string {
   if (!maker) return '';
   const m = norm(maker);
+  // Vahan registers Jeep under its parent "STELLANTIS INDIA PVT LTD".
+  if (m === 'STELLANTISINDIAPVTLTD') {
+    const jeep = brands.find((b) => norm(b) === 'JEEP');
+    if (jeep) return jeep;
+  }
   if (!m.includes('*')) {
     // longest brand contained in the maker string wins ("MARUTI SUZUKI" over "SUZUKI")
     const hits = brands.filter((b) => b && m.includes(norm(b))).sort((a, b) => b.length - a.length);

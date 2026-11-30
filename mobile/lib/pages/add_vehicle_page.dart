@@ -282,6 +282,12 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
     if (maker.isEmpty) return null;
     final m = _norm(maker);
     final brands = _brandOptions;
+    // Vahan registers Jeep under its parent "STELLANTIS INDIA PVT LTD".
+    if (m == 'STELLANTISINDIAPVTLTD') {
+      for (final b in brands) {
+        if (_norm(b) == 'JEEP') return b;
+      }
+    }
     if (!m.contains('*')) {
       final hits =
           brands.where((b) => b.isNotEmpty && m.contains(_norm(b))).toList()
