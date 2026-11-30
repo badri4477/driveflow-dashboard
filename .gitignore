@@ -39,3 +39,6 @@ keystore/
 *.keystore
 # deploy.sh state
 backend/.deploy-lock-hash
+
+# Signing keys & Firebase config bundle (never commit)
+carzzi/
