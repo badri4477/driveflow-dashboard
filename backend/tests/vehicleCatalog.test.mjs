@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 import XLSX from 'xlsx';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const WORKBOOK = path.resolve(here, '../../vehicle referance data (2).xlsx');
+// Latest reference workbook ("Data base" sheet); the first catalogue format is covered by the header tests.
+const WORKBOOK = path.resolve(here, '../../Vehicle Referance Data_year.xlsx');
 const hasWorkbook = fs.existsSync(WORKBOOK);
 
 // ---- mocks (must be registered before the modules under test load) --------
@@ -39,10 +40,11 @@ const C = await import('../utils/vehicleCatalog.js');
 
 let records = [];
 let tyreColumns = [];
+let batteryColumns = [];
 before(() => {
   if (!hasWorkbook) return;
-  const raw = XLSX.utils.sheet_to_json(XLSX.readFile(WORKBOOK).Sheets.in, { header: 1, defval: '' });
-  ({ records, tyreColumns } = C.parseCatalogSheet(raw));
+  const raw = XLSX.utils.sheet_to_json((() => { const wb = XLSX.readFile(WORKBOOK); return wb.Sheets[wb.SheetNames[0]]; })(), { header: 1, defval: '' });
+  ({ records, tyreColumns, batteryColumns } = C.parseCatalogSheet(raw));
 });
 
 const q = (brand, model, variant, fuel, year) => C.findCatalogMatch(records, { brand, model, variant, fuel, year });
@@ -53,28 +55,50 @@ describe('1. Reading the workbook', { skip: !hasWorkbook && 'workbook not found'
     assert.equal(records.length, 3919);
     assert.equal(new Set(records.map((r) => r.brand_name)).size, 38);
   });
-  test('25 tyre price columns (N–AL) become tyre_price_<slug> fields', () => {
-    assert.equal(tyreColumns.length, 25);
+  test('"Brand_Pattern" headers become 15 tyre price columns', () => {
+    assert.equal(tyreColumns.length, 15);
     const f = tyreColumns.map((c) => c.fieldName);
-    assert.ok(f.includes('tyre_price_bridgestonesturdo'));
-    assert.ok(f.includes('tyre_price_yokohamaearth1max')); // "Earth-1 Max" punctuation stripped
-    assert.ok(f.includes('tyre_price_continentalultracontactuc6'));
+    assert.ok(f.includes('tyre_price_bridgestonesturdo')); // "Bridgestone_sturdo"
+    assert.ok(f.includes('tyre_price_yokohamaearth1')); // "Yokohama_Earth-1"
+    assert.ok(f.includes('tyre_price_apolloamazer4glife')); // "Apollo_Amazer_4G Life"
+    assert.equal(tyreColumns.find((c) => c.fieldName === 'tyre_price_bridgestonesturdo').label, 'Bridgestone Sturdo');
   });
-  test('every Year Range is readable', () => {
+  test('"battery_price_<Brand>" headers become Amaron / Exide / Bosch battery columns', () => {
+    assert.deepEqual(batteryColumns.map((c) => c.fieldName), ['battery_price_amaron', 'battery_price_exide', 'battery_price_bosch']);
+    assert.ok(records.filter((r) => C.numericPrice(r.battery_price_amaron) !== null).length > 2500);
+  });
+  test('renamed headers are read: Fuel, Wash (Ext/Int+Ext/Full), General Svc, P/D Price, battery_details', () => {
+    const r = records.find((x) => x.model === 'Sonet' && x.brand_model === 'HTK' && x.fuel_type === 'Petrol');
+    assert.equal(r.fuel_type, 'Petrol');
+    assert.equal(r.car_wash_exterior_price, 500);
+    assert.equal(r.car_wash_interior_exterior_price, 650);
+    assert.equal(r.car_wash_interior_exterior_underbody_price, 750);
+    assert.equal(r.general_service_price, 14000);
+    assert.equal(r.pickup_drop_price, 400);
+    assert.equal(r.battery_details, '60 Ah');
+    assert.equal(r.event, 'Launch');
+  });
+  test('"500/-" style prices are stored as numbers; text kept as written', () => {
+    assert.ok(records.every((r) => C.numericPrice(r.car_wash_exterior_price) !== null));
+    assert.ok(records.every((r) => typeof r.pickup_drop_price === 'number'));
+    assert.ok(records.some((r) => /contact carzzi/i.test(String(r.general_service_price))));
+  });
+  test('every Year Range is readable (Start Year / End Year "Onwards")', () => {
     assert.equal(records.filter((r) => r.year_from === null).length, 0);
+    assert.ok(records.some((r) => r.year_to === null)); // "Onwards" is open-ended
   });
   test('fuel types normalise to Petrol / Diesel / EV / CNG / Hybrid', () => {
     const fuels = new Set(records.map((r) => r.fuel_type).filter(Boolean));
     for (const f of fuels) assert.ok(C.FUEL_TYPES.includes(f), `unexpected fuel ${f}`);
     assert.ok(fuels.has('CNG') && fuels.has('Hybrid') && fuels.has('EV'));
   });
-  test('body-type typos are cleaned (Covertible, HatchBack)', () => {
+  test('body types are clean', () => {
     const bodies = new Set(records.map((r) => r.body_type));
     assert.ok(!bodies.has('Covertible') && !bodies.has('HatchBack'));
-    assert.ok(bodies.has('Convertible') && bodies.has('Hatchback'));
+    assert.ok(bodies.has('SUV') && bodies.has('Hatchback') && bodies.has('Sedan'));
   });
   test('split tyre sizes give front and rear', () => {
-    const r = records.find((x) => /front:/i.test(x.tyre_size));
+    const r = records.find((x) => x.model === 'Nano' && /front:/i.test(x.tyre_size));
     assert.ok(r, 'a front/rear row exists');
     assert.equal(r.front_tyres, '135/70 R12');
     assert.equal(r.rear_tyres, '155/65 R12');
@@ -87,17 +111,28 @@ describe('2. Parsing helpers', () => {
     assert.deepEqual(C.parseYearRange('2016–2020'), { from: 2016, to: 2020 });
     assert.deepEqual(C.parseYearRange('2016-2020'), { from: 2016, to: 2020 });
     assert.deepEqual(C.parseYearRange('2021 onwards'), { from: 2021, to: null });
+    assert.deepEqual(C.parseYearRange('2021 Onwards'), { from: 2021, to: null });
     assert.deepEqual(C.parseYearRange('soon'), { from: null, to: null });
   });
-  test('price cells: number, Contact Carzzi, NA, PENDING, blank, ₹ with commas', () => {
+  test('price cells: number, 500/-, 7,000-, Contact Carzzi, NA, N/A, PENDING, blank', () => {
     assert.deepEqual(C.priceInfo(450), { status: 'price', amount: 450 });
+    assert.deepEqual(C.priceInfo('500/-'), { status: 'price', amount: 500 });
+    assert.deepEqual(C.priceInfo('14,000/-'), { status: 'price', amount: 14000 });
+    assert.deepEqual(C.priceInfo('7,000-'), { status: 'price', amount: 7000 });
     assert.deepEqual(C.priceInfo('₹12,729'), { status: 'price', amount: 12729 });
-    assert.equal(C.priceInfo('Contact Carzzi').status, 'quote');
+    assert.equal(C.priceInfo('Contact Carzzi team for detailed pricing').status, 'quote');
     assert.equal(C.priceInfo('NA').status, 'none');
+    assert.equal(C.priceInfo('N/A').status, 'none');
     assert.equal(C.priceInfo('PENDING').status, 'pending');
     assert.equal(C.priceInfo('').status, 'none');
     assert.equal(C.priceInfo(0).status, 'none');
-    assert.equal(C.numericPrice('Contact Carzzi'), null);
+  });
+  test('both header styles are recognised', () => {
+    assert.equal(C.tyreColumnFromHeader('Tyre - Bridgestone Sturdo').fieldName, 'tyre_price_bridgestonesturdo');
+    assert.equal(C.tyreColumnFromHeader('Bridgestone_sturdo').fieldName, 'tyre_price_bridgestonesturdo');
+    assert.equal(C.tyreColumnFromHeader('battery_details'), null);
+    assert.equal(C.tyreColumnFromHeader('battery_price_Amaron'), null);
+    assert.equal(C.batteryColumnFromHeader('battery_price_Bosch').fieldName, 'battery_price_bosch');
   });
   test('fuel aliases', () => {
     assert.equal(C.normalizeFuel('Strong Hybrid'), 'Hybrid');
@@ -113,45 +148,42 @@ describe('2. Parsing helpers', () => {
 });
 
 // ============================================================================
-describe('3. PDF sample lookups', { skip: !hasWorkbook && 'workbook not found' }, () => {
-  test('Hyundai i20 Asta diesel 2015 → i20 2012–2019, ₹400 wash, 185/65 R14', () => {
+describe('3. Sample lookups (new workbook values)', { skip: !hasWorkbook && 'workbook not found' }, () => {
+  test('Hyundai i20 Asta diesel 2015 → 2012–2019, ₹400 wash, 185/65 R14, general ₹6,500', () => {
     const m = q('Hyundai', 'i20', 'Asta', 'Diesel', 2015);
     assert.ok(m.confident);
     assert.equal(m.row.year_range, '2012–2019');
-    assert.equal(Number(m.row.car_wash_exterior_price), 400);
+    assert.equal(m.row.car_wash_exterior_price, 400);
     assert.equal(m.row.tyre_size, '185/65 R14');
+    assert.equal(m.row.general_service_price, 6500);
   });
-  test('Elite i20 Asta diesel 2015 → 2014–2017, 195/55 R16', () => {
-    const m = q('Hyundai', 'Elite i20', 'Asta', 'Diesel', 2015);
-    assert.ok(m.confident);
-    assert.equal(m.row.year_range, '2014–2017');
-    assert.equal(m.row.tyre_size, '195/55 R16');
-  });
-  test('Kia Sonet HTK+ diesel 2023 → ₹500 wash, Sturdo ₹7,749 (195/65 R15)', () => {
+  test('Kia Sonet HTK+ diesel 2023 → ₹500 wash, general ₹14,500, Sturdo ₹7,749, Amaron ₹7,349', () => {
     const m = q('Kia', 'Sonet', 'HTK+', 'Diesel', 2023);
     assert.ok(m.confident);
-    assert.equal(Number(m.row.car_wash_exterior_price), 500);
+    assert.equal(m.row.car_wash_exterior_price, 500);
+    assert.equal(m.row.general_service_price, 14500);
     assert.equal(m.row.tyre_size, '195/65 R15');
-    assert.equal(Number(m.row.tyre_price_bridgestonesturdo), 7749);
+    assert.equal(m.row.tyre_price_bridgestonesturdo, 7749);
+    assert.equal(m.row.battery_price_amaron, 7349);
   });
-  test('Sonet trim on 215/60 R16 → Sturdo ₹9,299', () => {
-    const rows = records.filter((r) => r.model === 'Sonet' && r.tyre_size === '215/60 R16' && r.year_range === '2020–2023');
-    assert.ok(rows.length > 0);
-    assert.ok(rows.every((r) => Number(r.tyre_price_bridgestonesturdo) === 9299));
+  test('Sonet HTX (215/60 R16) → Turanza ₹9,659, Sturdo not available', () => {
+    const m = q('Kia', 'Sonet', 'HTX', 'Diesel', 2022);
+    assert.equal(m.row.tyre_size, '215/60 R16');
+    assert.equal(m.row.tyre_price_bridgestoneturanza, 9659);
+    assert.equal(C.numericPrice(m.row.tyre_price_bridgestonesturdo), null);
   });
-  test('Toyota Innova Hycross ZX 2023 → ₹500 wash, Turanza ₹14,999, general service = quote', () => {
+  test('Toyota Innova Hycross ZX 2023 → ₹500 wash, general ₹9,000, Turanza ₹16,119', () => {
     const m = q('Toyota', 'Innova Hycross', 'ZX', 'Strong Hybrid', 2023);
     assert.ok(m.confident);
-    assert.equal(Number(m.row.car_wash_exterior_price), 500);
-    assert.equal(Number(m.row.tyre_price_bridgestoneturanza), 14999);
-    assert.equal(C.numericPrice(m.row.general_service_price), null);
+    assert.equal(m.row.car_wash_exterior_price, 500);
+    assert.equal(m.row.general_service_price, 9000);
+    assert.equal(m.row.tyre_price_bridgestoneturanza, 16119);
   });
-  test('Jeep Compass Model S diesel 2022 → two rows agree on Turanza ₹15,749 (shown once)', () => {
+  test('Jeep Compass Model S diesel 2022 → duplicate rows agree on Turanza ₹16,029 (shown once)', () => {
     const m = q('Jeep', 'Compass', 'Model S', 'Diesel', 2022);
     assert.ok(m.confident);
-    assert.equal(m.candidates.length, 2);
-    const prices = new Set(m.candidates.map((r) => Number(r.tyre_price_bridgestoneturanza)));
-    assert.deepEqual([...prices], [15749]);
+    const prices = new Set(m.candidates.map((r) => r.tyre_price_bridgestoneturanza));
+    assert.deepEqual([...prices], [16029]);
   });
   test('BMW 520d Luxury Line 2019 → variant missing → NOT confident (route to Carzzi)', () => {
     const m = q('BMW', '5 Series', '520d Luxury Line', 'Diesel', 2019);
@@ -159,30 +191,35 @@ describe('3. PDF sample lookups', { skip: !hasWorkbook && 'workbook not found' }
     assert.equal(m.variantMatched, false);
     assert.equal(m.confident, false);
   });
-  test('Škoda Superb Style MT petrol 2017 → 2016–2020, ₹450 wash, Turanza ₹12,729, general blank', () => {
+  test('renamed trim: saved "Style MT" matches "1.8L TSI - Style MT" (Superb 2017)', () => {
     const m = q('Skoda', 'Superb', 'Style MT', 'Petrol', 2017);
     assert.ok(m.confident);
-    assert.equal(m.row.year_range, '2016–2020');
-    assert.equal(Number(m.row.car_wash_exterior_price), 450);
-    assert.equal(Number(m.row.tyre_price_bridgestoneturanza), 12729);
-    assert.equal(C.numericPrice(m.row.general_service_price), null);
+    assert.equal(m.row.brand_model, '1.8L TSI - Style MT');
+    assert.equal(m.row.car_wash_exterior_price, 450);
+    assert.equal(m.row.general_service_price, 15000);
+    assert.equal(m.row.tyre_price_bridgestoneturanza, 12939);
+  });
+  test('renamed trim is only accepted when ONE variant contains it ("Style" alone is ambiguous)', () => {
+    const m = q('Skoda', 'Superb', 'Style', 'Petrol', 2017);
+    assert.equal(m.confident, false);
   });
 });
 
 // ============================================================================
 describe('4. Year range edge cases', { skip: !hasWorkbook && 'workbook not found' }, () => {
   const superb = (y) => q('Skoda', 'Superb', '', 'Petrol', y);
+  const range = (m) => String(m.row.year_range).toLowerCase();
   test('first year of a period is included (2016 → 2016–2020)', () => {
-    assert.equal(superb(2016).row.year_range, '2016–2020');
+    assert.equal(range(superb(2016)), '2016–2020');
   });
   test('last year of a period is included (2020 → 2016–2020)', () => {
-    assert.equal(superb(2020).row.year_range, '2016–2020');
+    assert.equal(range(superb(2020)), '2016–2020');
   });
   test('next year starts the next period (2021 → 2021 onwards)', () => {
-    assert.equal(superb(2021).row.year_range, '2021 onwards');
+    assert.equal(range(superb(2021)), '2021 onwards');
   });
   test('"onwards" stays open (2030 → 2021 onwards)', () => {
-    assert.equal(superb(2030).row.year_range, '2021 onwards');
+    assert.equal(range(superb(2030)), '2021 onwards');
   });
   test('year before the first period → not confident', () => {
     const m = superb(1995);
@@ -190,7 +227,7 @@ describe('4. Year range edge cases', { skip: !hasWorkbook && 'workbook not found
     assert.equal(m.confident, false);
   });
   test('unknown year → newest period is used', () => {
-    assert.equal(superb(undefined).row.year_range, '2021 onwards');
+    assert.equal(range(superb(undefined)), '2021 onwards');
   });
   test('variant not sold in that year\'s period → not confident', () => {
     const m = q('Skoda', 'Superb', 'Style MT', 'Petrol', 2030);
@@ -304,10 +341,17 @@ describe('7. Booking price calculation (calculateServicesTotal)', { skip: !hasWo
     const row = q('Skoda', 'Superb', 'Style MT', 'Petrol', 2017).row;
     assert.equal(r.total, Number(row.car_wash_interior_exterior_underbody_price));
   });
-  test('general service with blank price → ₹0 + Carzzi quote (not the ₹2,999 default)', async () => {
-    const r = await price(superb, ['gen']);
+  test('general service "Contact Carzzi" → ₹0 + Carzzi quote (not the ₹2,999 default)', async () => {
+    const row = records.find((x) => /contact carzzi/i.test(String(x.general_service_price)));
+    const v = { make: row.brand_name, model: row.model, variant: row.brand_model, fuelType: row.fuel_type, year: row.year_from };
+    const r = await price(v, ['gen']);
     assert.equal(r.total, 0);
     assert.deepEqual(r.quoteServices.map((x) => x.serviceId), ['gen']);
+  });
+  test('general service priced in the new workbook is charged (Superb Style MT ₹15,000)', async () => {
+    const r = await price(superb, ['gen']);
+    assert.equal(r.total, 15000);
+    assert.equal(r.quoteServices.length, 0);
   });
   test('general service with a real price is charged', async () => {
     const row = records.find((x) => C.numericPrice(x.general_service_price) !== null);
@@ -327,10 +371,17 @@ describe('7. Booking price calculation (calculateServicesTotal)', { skip: !hasWo
     const r = await price(sonet, ['tyre'], { tyre: na.label });
     assert.equal(r.unavailableBrandServices.length, 1);
   });
-  test('battery is always a Carzzi quote (₹0)', async () => {
+  test('battery with a priced brand → that price (Sonet Amaron ₹7,349, Bosch ₹10,349)', async () => {
+    assert.equal((await price(sonet, ['bat'], { bat: 'Amaron' })).total, 7349);
+    assert.equal((await price(sonet, ['bat'], { bat: 'Bosch' })).total, 10349);
+  });
+  test('battery with no brand chosen, or a brand with no price → Carzzi quote (₹0)', async () => {
     const r = await price(sonet, ['bat']);
     assert.equal(r.total, 0);
     assert.equal(r.quoteServices[0].reason, 'battery_quote');
+    const row = records.find((x) => /^n\/?a$/i.test(String(x.battery_price_amaron)));
+    const v = { make: row.brand_name, model: row.model, variant: row.brand_model, fuelType: row.fuel_type, year: row.year_from };
+    assert.equal((await price(v, ['bat'], { bat: 'Amaron' })).total, 0);
   });
   test('variant not in catalogue (BMW 520d Luxury Line) → wash becomes a quote', async () => {
     const r = await price(bmw, ['ext']);
@@ -346,7 +397,7 @@ describe('7. Booking price calculation (calculateServicesTotal)', { skip: !hasWo
     const r = await price(sonet, ['ess']);
     assert.equal(r.total, 349);
   });
-  test('mixed booking: wash charged + battery quoted', async () => {
+  test('mixed booking: wash charged + battery (no brand) quoted', async () => {
     const r = await price(sonet, ['ext', 'bat']);
     assert.equal(r.total, 500);
     assert.deepEqual(r.quoteServices.map((x) => x.serviceId), ['bat']);
@@ -381,6 +432,13 @@ describe('8. Search API over HTTP', { skip: !hasWorkbook && 'workbook not found'
     const body = await res.json();
     assert.equal(body._match.confident, true);
     assert.equal(Number(body.car_wash_exterior_price), 500);
+    assert.equal(body.general_service_price, 14500);
+    assert.equal(body.battery_price_amaron, 7349);
+  });
+  test('a "Contact Carzzi" general service reads "Contact Carzzi" in search', async () => {
+    const row = records.find((x) => /contact carzzi/i.test(String(x.general_service_price)));
+    const res = await search({ brand_name: row.brand_name, model: row.model, variant: row.brand_model, fuel_type: row.fuel_type, year: row.year_from });
+    const body = await res.json();
     assert.equal(body.general_service_price, 'Contact Carzzi');
   });
   test('BMW 520d Luxury Line → 200 but every price "Contact Carzzi"', async () => {

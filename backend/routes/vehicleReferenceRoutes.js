@@ -109,7 +109,7 @@ router.post('/import', protect, admin, upload.single('file'), asyncHandler(async
     // The workbook is the master list, so it REPLACES the whole catalogue
     // (the previous data is backed up to S3 first) instead of merging.
     if (isCatalogWorkbook((rawRows[0] || []).map((h) => String(h || '')))) {
-      const { records, tyreColumns, errors } = parseCatalogSheet(rawRows);
+      const { records, tyreColumns, batteryColumns = [], errors } = parseCatalogSheet(rawRows);
       if (records.length === 0) {
         return res.status(400).json({ message: 'No vehicle rows found in the workbook', errors: errors.slice(0, 20) });
       }
@@ -122,17 +122,17 @@ router.post('/import', protect, admin, upload.single('file'), asyncHandler(async
       const data = records.map((r) => ({ _id: crypto.randomUUID(), ...r, createdAt: now, updatedAt: now }));
       await saveVehicleDataToS3(data);
 
-      // Tyre pattern columns come straight from the sheet; there are no
-      // battery price columns any more (battery is quoted by Carzzi), and the
-      // old built-in brand columns have no data, so hide all of them.
-      const columns = tyreColumns.map(({ header, ...c }) => ({ ...c, createdAt: now }));
+      // Tyre pattern and battery brand columns come straight from the sheet
+      // (e.g. Bridgestone_sturdo, battery_price_Amaron). The old built-in
+      // brand columns are replaced by these, so hide the built-ins.
+      const columns = [...tyreColumns, ...batteryColumns].map(({ header, ...c }) => ({ ...c, createdAt: now }));
       await saveVehicleReferenceColumnsToS3(columns);
       await saveHiddenBuiltinColumnsToS3(BUILTIN_COLUMNS.map((c) => c.key));
       emitEntitySync('vehicle_reference_column', 'updated', { columns });
       emitEntitySync('vehicle_reference', 'updated', { replaced: true, count: data.length });
 
       return res.status(200).json({
-        message: `Catalogue replaced: ${data.length} vehicles, ${columns.length} tyre price columns`,
+        message: `Catalogue replaced: ${data.length} vehicles, ${tyreColumns.length} tyre and ${batteryColumns.length} battery price columns`,
         count: data.length,
         replacedCount: previous.length,
         backupKey: previous.length ? backupKey : null,

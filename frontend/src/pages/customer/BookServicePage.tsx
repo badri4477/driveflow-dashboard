@@ -494,6 +494,11 @@ const BookServicePage: React.FC = () => {
     ...dynamicTireBrands,
   ];
 
+  // Battery brands (Amaron / Exide / Bosch) with a real price for this car.
+  const batteryPricedForVehicle = (
+    [...ADMIN_BATTERY_BRANDS, ...dynamicBatteryBrands].some((b) => getBrandPrice(b, true) !== null)
+  );
+
   const batteryBrandOptions = [
     ...ADMIN_BATTERY_BRANDS.filter((brand) => !hiddenBuiltinBatteryBrands?.has(brand)),
     ...dynamicBatteryBrands,
@@ -1572,8 +1577,8 @@ const BookServicePage: React.FC = () => {
 
                               {/* Brand Selection — Tyres or Battery, whichever this service is */}
                               <div className="space-y-3 pt-4 border-t border-border/50">
-                                {isBatteryLike ? (
-                                  // Catalogue has no battery prices: Carzzi confirms fitment and quotes.
+                                {isBatteryLike && !batteryPricedForVehicle ? (
+                                  // No battery brand price for this car: Carzzi confirms fitment and quotes.
                                   <div className="rounded-xl bg-muted/50 p-3 text-sm">
                                     <p className="font-semibold text-foreground">{QUOTE_LABEL}</p>
                                     <p className="text-muted-foreground mt-0.5">
@@ -1587,7 +1592,7 @@ const BookServicePage: React.FC = () => {
                                   <label className="text-sm font-bold text-foreground uppercase tracking-wider block">Select Brand</label>
                                 )}
                                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 items-start">
-                                  {[...(isBatteryLike ? [] : tireBrandOptions)]
+                                  {[...(isBatteryLike ? (batteryPricedForVehicle ? batteryBrandOptions : []) : tireBrandOptions)]
                                     // Available first (priced or note-text). NA/blank last.
                                     .sort((a, b) => {
                                       const aUnavailable = isBrandNaUnavailable(a, isBatteryLike);

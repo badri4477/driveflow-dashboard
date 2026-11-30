@@ -2421,6 +2421,10 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
     final brandsToShow = showUnavailable
         ? [...availableBrands, ...unavailableBrands]
         : availableBrands;
+    // Battery brands (Amaron / Exide / Bosch) with a real price for this car;
+    // none → Carzzi quotes. Parity with web BookServicePage.
+    final batteryPriced =
+        isBatteryService && brands.any((b) => _getBrandPrice(true, b) != null);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -2506,7 +2510,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
           ],
           // Catalogue has no battery prices: Carzzi confirms fitment and
           // quotes — parity with web BookServicePage.
-          if (showBrandSelection && isBatteryService) ...[
+          if (showBrandSelection && isBatteryService && !batteryPriced) ...[
             Text(
               _quoteLabel,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
@@ -2521,7 +2525,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
               ),
             ),
           ],
-          if (showBrandSelection && !isBatteryService) ...[
+          if (showBrandSelection && (!isBatteryService || batteryPriced)) ...[
             if (showSizeSelection) ...[
               const SizedBox(height: 12),
               Divider(

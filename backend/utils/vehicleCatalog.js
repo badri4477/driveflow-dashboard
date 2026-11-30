@@ -14,40 +14,66 @@
 
 export const FUEL_TYPES = ['Petrol', 'Diesel', 'EV', 'CNG', 'Hybrid'];
 
-/** Workbook header → record field, in workbook order (admin table follows this). */
+/**
+ * Workbook header → record field, in workbook order (admin table follows this).
+ * `aliases` covers both workbook versions: the first catalogue ("Fuel Type",
+ * "Exterior Wash", "Tyre - <Brand> <Pattern>") and the "Data base" sheet
+ * ("Fuel", "Wash (Ext)", "General Svc", "P/D Price", "<Brand>_<Pattern>").
+ */
 export const CATALOG_FIELDS = [
-  { header: 'Brand', field: 'brand_name' },
-  { header: 'Model', field: 'model' },
-  { header: 'Variant', field: 'brand_model' },
-  { header: 'Year Range', field: 'year_range' },
-  { header: 'Fuel Type', field: 'fuel_type' },
-  { header: 'Body Type', field: 'body_type' },
-  { header: 'Tyre Size', field: 'tyre_size' },
-  { header: 'Battery Details', field: 'battery_details' },
-  { header: 'Exterior Wash', field: 'car_wash_exterior_price' },
-  { header: 'Interior + Exterior Wash', field: 'car_wash_interior_exterior_price' },
-  { header: 'Full Wash', field: 'car_wash_interior_exterior_underbody_price' },
-  { header: 'General Service', field: 'general_service_price' },
-  { header: 'Pickup & Drop', field: 'pickup_drop_price' },
+  { header: 'Brand', field: 'brand_name', aliases: ['Brand', 'Brand Name', 'brand_name'] },
+  { header: 'Model', field: 'model', aliases: ['Model'] },
+  { header: 'Variant', field: 'brand_model', aliases: ['Variant', 'brand_model'] },
+  { header: 'Year Range', field: 'year_range', aliases: ['Year Range'] },
+  { header: 'Fuel Type', field: 'fuel_type', aliases: ['Fuel Type', 'Fuel', 'fuel_type'] },
+  { header: 'Body Type', field: 'body_type', aliases: ['Body Type'] },
+  { header: 'Event', field: 'event', aliases: ['Event'] },
+  { header: 'Tyre Size', field: 'tyre_size', aliases: ['Tyre Size', 'Tire Size'] },
+  { header: 'Battery Details', field: 'battery_details', aliases: ['Battery Details', 'battery_details', 'Battery'] },
+  { header: 'Exterior Wash', field: 'car_wash_exterior_price', aliases: ['Exterior Wash', 'Wash (Ext)', 'Wash Ext'] },
+  { header: 'Interior + Exterior Wash', field: 'car_wash_interior_exterior_price', aliases: ['Interior + Exterior Wash', 'Wash (Int+Ext)', 'Wash Int+Ext'] },
+  { header: 'Full Wash', field: 'car_wash_interior_exterior_underbody_price', aliases: ['Full Wash', 'Wash (Full)', 'Wash Full'] },
+  { header: 'General Service', field: 'general_service_price', aliases: ['General Service', 'General Svc', 'General Service Price'] },
+  { header: 'Pickup & Drop', field: 'pickup_drop_price', aliases: ['Pickup & Drop', 'P/D Price', 'Pickup/Drop Price', 'Pickup Drop'] },
 ];
 
 const TYRE_HEADER_RE = /^tyre\s*[-–:]\s*(.+)$/i;
+const BATTERY_HEADER_RE = /^battery[_\s]*price[_\s]+(.+)$/i;
+const TYRE_BRANDS = ['bridgestone', 'yokohama', 'apollo', 'michelin', 'continental', 'mrf', 'ceat', 'jk', 'goodyear', 'pirelli', 'falken', 'hankook'];
 
 const str = (v) => (v === undefined || v === null ? '' : String(v).trim());
 const norm = (v) => str(v).replace(/\s+/g, ' ').toLowerCase();
 const slugAlnum = (s) => str(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+const headerKey = (h) => str(h).toLowerCase().replace(/[^a-z0-9+&/]/g, '');
+// "sturdo" → "Sturdo"; leave "B250", "4G", "XP", "Earth-1" as written.
+const titleWord = (w) => (/^[a-z]+$/.test(w) ? w[0].toUpperCase() + w.slice(1) : w);
+const labelFrom = (raw) => str(raw).replace(/_/g, ' ').replace(/\s+/g, ' ').trim().split(' ').map(titleWord).join(' ');
 
-/** "Tyre - Bridgestone Sturdo" → { label: 'Bridgestone Sturdo', fieldName: 'tyre_price_bridgestonesturdo' } */
+/**
+ * Tyre price column from a header: "Tyre - Bridgestone Sturdo" or
+ * "Bridgestone_sturdo" → { label: 'Bridgestone Sturdo', fieldName: 'tyre_price_bridgestonesturdo' }.
+ */
 export const tyreColumnFromHeader = (header) => {
-  const m = TYRE_HEADER_RE.exec(str(header));
-  if (!m) return null;
-  const label = m[1].replace(/\s+/g, ' ').trim();
+  const h = str(header);
+  let label = null;
+  const m = TYRE_HEADER_RE.exec(h);
+  if (m) label = labelFrom(m[1]);
+  else if (h.includes('_') && TYRE_BRANDS.some((b) => h.toLowerCase().startsWith(`${b}_`))) label = labelFrom(h);
+  if (!label) return null;
   const key = slugAlnum(label);
-  if (!key) return null;
-  return { key, label, category: 'tyre', fieldName: `tyre_price_${key}` };
+  return key ? { key, label, category: 'tyre', fieldName: `tyre_price_${key}` } : null;
 };
 
-/** True when a sheet's header row is the Annexure-style catalogue (has "Year Range"). */
+/** "battery_price_Amaron" → { label: 'Amaron', fieldName: 'battery_price_amaron' }. */
+export const batteryColumnFromHeader = (header) => {
+  const m = BATTERY_HEADER_RE.exec(str(header));
+  if (!m) return null;
+  const label = labelFrom(m[1]);
+  const key = slugAlnum(label);
+  return key ? { key, label, category: 'battery', fieldName: `battery_price_${key}` } : null;
+};
+
+/** True when a sheet's header row is the Carzzi catalogue (has "Year Range" and "Variant"). */
 export const isCatalogWorkbook = (headers) =>
   headers.some((h) => norm(h) === 'year range') && headers.some((h) => norm(h) === 'variant');
 
@@ -112,7 +138,8 @@ export const parseTyreSize = (v) => {
 export const priceInfo = (raw) => {
   const s = str(raw);
   if (!s) return { status: 'none', amount: null };
-  const n = Number(s.replace(/[₹,\s]/g, ''));
+  // "500/-", "7,000-", "₹1,200" → numbers (Indian price notation).
+  const n = Number(s.replace(/[₹,\s]/g, '').replace(/\/?-+$/, ''));
   if (Number.isFinite(n)) return n > 0 ? { status: 'price', amount: n } : { status: 'none', amount: null };
   const u = s.toUpperCase();
   if (u === 'NA' || u === 'N/A' || u === '-' || u === 'NULL') return { status: 'none', amount: null };
@@ -130,54 +157,72 @@ export const parseLegacyVariant = (v) => {
 };
 
 /** One workbook row (header→value object) → stored catalogue record. */
-export const recordFromRow = (row, tyreColumns) => {
-  const get = (header) => {
-    const key = Object.keys(row).find((k) => norm(k) === norm(header));
+export const recordFromRow = (row, priceColumns) => {
+  const keys = Object.keys(row);
+  const get = (aliases) => {
+    const wanted = aliases.map(headerKey);
+    const key = keys.find((k) => wanted.includes(headerKey(k)));
     return key === undefined ? '' : row[key];
   };
   const rec = {};
-  for (const { header, field } of CATALOG_FIELDS) rec[field] = get(header);
-  for (const k of ['brand_name', 'model', 'brand_model', 'year_range', 'tyre_size', 'battery_details']) {
+  for (const { field, aliases } of CATALOG_FIELDS) rec[field] = get(aliases);
+  for (const k of ['brand_name', 'model', 'brand_model', 'year_range', 'tyre_size', 'battery_details', 'event']) {
     rec[k] = str(rec[k]).replace(/\s+/g, ' ');
   }
+  if (/^n\/?a$/i.test(rec.battery_details)) rec.battery_details = '';
   rec.fuel_type = normalizeFuel(rec.fuel_type);
   rec.body_type = normalizeBody(rec.body_type);
-  const yr = parseYearRange(rec.year_range);
+  // "Data base" sheet has Start Year / End Year ("Onwards"); else read the range text.
+  const start = Number(get(['Start Year']));
+  const endRaw = str(get(['End Year']));
+  let yr = parseYearRange(rec.year_range);
+  if (Number.isFinite(start) && start > 1900) {
+    const end = Number(endRaw);
+    yr = { from: start, to: Number.isFinite(end) && end >= start ? end : null };
+    if (!rec.year_range) rec.year_range = yr.to ? `${yr.from}–${yr.to}` : `${yr.from} onwards`;
+  }
   rec.year_from = yr.from;
   rec.year_to = yr.to;
   const ts = parseTyreSize(rec.tyre_size);
   rec.front_tyres = ts.front;
   rec.rear_tyres = ts.rear;
-  for (const col of tyreColumns) {
-    const v = row[col.header];
-    rec[col.fieldName] = v === undefined || v === null ? '' : typeof v === 'number' ? v : str(v);
-  }
+  // Store real numbers ("500/-" → 500, "14,000/-" → 14000) so every client,
+  // including older app builds doing Number(x), reads the price; text such as
+  // "Contact Carzzi…", "NA", "N/A" is kept as written.
+  const clean = (v) => {
+    if (v === undefined || v === null) return '';
+    const p = priceInfo(v);
+    return p.status === 'price' ? p.amount : typeof v === 'number' ? v : str(v);
+  };
+  for (const col of priceColumns) rec[col.fieldName] = clean(row[col.header]);
   for (const k of ['car_wash_exterior_price', 'car_wash_interior_exterior_price',
     'car_wash_interior_exterior_underbody_price', 'general_service_price', 'pickup_drop_price']) {
-    const v = rec[k];
-    rec[k] = typeof v === 'number' ? v : str(v);
+    rec[k] = clean(rec[k]);
   }
   return rec;
 };
 
 /**
- * Parses the whole sheet. Returns { records, tyreColumns, errors }.
+ * Parses the whole sheet. Returns { records, tyreColumns, batteryColumns, errors }.
  * Rows without Brand/Model/Variant are skipped (reported in errors).
  */
 export const parseCatalogSheet = (rawRows) => {
   const headers = (rawRows[0] || []).map((h) => str(h));
   const tyreColumns = [];
+  const batteryColumns = [];
   headers.forEach((h) => {
-    const col = tyreColumnFromHeader(h);
-    if (col && !tyreColumns.some((c) => c.fieldName === col.fieldName)) tyreColumns.push({ ...col, header: h });
+    const t = tyreColumnFromHeader(h);
+    if (t && !tyreColumns.some((c) => c.fieldName === t.fieldName)) tyreColumns.push({ ...t, header: h });
+    const b = batteryColumnFromHeader(h);
+    if (b && !batteryColumns.some((c) => c.fieldName === b.fieldName)) batteryColumns.push({ ...b, header: h });
   });
   const records = [];
   const errors = [];
   rawRows.slice(1).forEach((arr, i) => {
     if (!Array.isArray(arr) || arr.every((c) => str(c) === '')) return;
     const row = {};
-    headers.forEach((h, idx) => { if (h) row[h] = arr[idx]; });
-    const rec = recordFromRow(row, tyreColumns);
+    headers.forEach((h, idx) => { if (h && !(h in row)) row[h] = arr[idx]; });
+    const rec = recordFromRow(row, [...tyreColumns, ...batteryColumns]);
     if (!rec.brand_name || !rec.model || !rec.brand_model) {
       errors.push(`Row ${i + 2}: Brand, Model and Variant are required`);
       return;
@@ -185,7 +230,7 @@ export const parseCatalogSheet = (rawRows) => {
     if (rec.year_range && rec.year_from === null) errors.push(`Row ${i + 2}: unreadable Year Range "${rec.year_range}"`);
     records.push(rec);
   });
-  return { records, tyreColumns, errors };
+  return { records, tyreColumns, batteryColumns, errors };
 };
 
 const inYear = (r, year) => {
@@ -248,6 +293,16 @@ export const findCatalogMatch = (rows, { brand, model, variant, fuel, year } = {
     if (byVariant.length) {
       cands = byVariant;
       variantMatched = true;
+    } else {
+      // Catalogue renamed the trim ("Style MT" → "1.8L TSI - Style MT"): accept
+      // it only when exactly ONE variant contains the saved name as whole words.
+      const words = (s) => ` ${norm(s).replace(/[^a-z0-9+]+/g, ' ').trim()} `;
+      const needle = words(v);
+      const containing = cands.filter((r) => words(r.brand_model).includes(needle));
+      if (needle.trim() && new Set(containing.map((r) => norm(r.brand_model))).size === 1) {
+        cands = containing;
+        variantMatched = true;
+      }
     }
   }
 

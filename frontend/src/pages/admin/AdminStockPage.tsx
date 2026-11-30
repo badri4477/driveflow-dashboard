@@ -463,6 +463,9 @@ const AdminVehicleDataPage = () => {
       tyreColumns.forEach((col) => {
         row[`Tyre - ${col.label}`] = item[col.fieldName] ?? '';
       });
+      batteryColumns.forEach((col) => {
+        row[`battery_price_${col.label}`] = item[col.fieldName] ?? '';
+      });
       return row;
     });
 
