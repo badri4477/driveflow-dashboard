@@ -60,6 +60,8 @@ class ApprovalInfo {
   final String status;
   final String? approvalId;
   final String? image;
+  final num? unitPrice;
+  final num? quantity;
 
   ApprovalInfo({
     this.partName,
@@ -67,6 +69,8 @@ class ApprovalInfo {
     this.status = 'pending',
     this.approvalId,
     this.image,
+    this.unitPrice,
+    this.quantity,
   });
 
   factory ApprovalInfo.fromJson(Map<String, dynamic> json) {
@@ -76,6 +80,8 @@ class ApprovalInfo {
       status: (json['status'] ?? 'pending').toString(),
       approvalId: json['approvalId']?.toString(),
       image: json['image']?.toString(),
+      unitPrice: json['unitPrice'] as num?,
+      quantity: json['quantity'] as num?,
     );
   }
 }

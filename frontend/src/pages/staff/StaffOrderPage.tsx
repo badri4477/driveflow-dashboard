@@ -726,6 +726,7 @@ const StaffOrderPage: React.FC = () => {
   };
 
   const handleUploadClick = () => {
+    if (isOrderFinished) return;
     fileInputRef.current?.click();
   };
 
@@ -764,11 +765,13 @@ const StaffOrderPage: React.FC = () => {
   };
 
   const handlePrePickupUploadClick = () => {
+    if (isOrderFinished) return;
     prePickupInputRef.current?.click();
   };
 
   const handleDeletePhoto = async (photoType: 'beforeWash' | 'afterWash' | 'prePickup' | 'afterPhotos' | 'media', index: number) => {
-    if (!order) return;
+    // Photos are locked once the order is delivered/completed.
+    if (!order || isOrderFinished) return;
     const loadingToast = toast.loading('Deleting photo...');
     try {
       if (photoType === 'beforeWash') {
@@ -1421,7 +1424,7 @@ const StaffOrderPage: React.FC = () => {
               <span className="sm:hidden">Navigate</span>
             </Button>
 
-            {showUploadButton && !hasUploadedMaxPhotos && (
+            {showUploadButton && !hasUploadedMaxPhotos && !isOrderFinished && (
               <Button
                 size="lg"
                 variant="secondary"
@@ -1535,6 +1538,7 @@ const StaffOrderPage: React.FC = () => {
                           <div key={index} className="relative rounded-lg overflow-hidden border border-border bg-muted group">
                             <img src={url} alt={`Before ${index + 1}`} className="w-full h-12 sm:h-16 object-cover" />
                             <button
+                              hidden={isOrderFinished}
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1570,6 +1574,7 @@ const StaffOrderPage: React.FC = () => {
                           <div key={index} className="relative rounded-lg overflow-hidden border border-border bg-muted group">
                             <img src={url} alt={`After ${index + 1}`} className="w-full h-12 sm:h-16 object-cover" />
                             <button
+                              hidden={isOrderFinished}
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1605,6 +1610,7 @@ const StaffOrderPage: React.FC = () => {
                           <div key={index} className="relative rounded-lg overflow-hidden border border-border bg-muted group">
                             <img src={url} alt={`Before ${index + 1}`} className="w-full h-12 sm:h-16 object-cover" />
                             <button
+                              hidden={isOrderFinished}
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1636,6 +1642,7 @@ const StaffOrderPage: React.FC = () => {
                             <div key={index} className="relative rounded-lg overflow-hidden border border-border bg-muted group">
                               <img src={url} alt={`After ${index + 1}`} className="w-full h-12 sm:h-16 object-cover" />
                               <button
+                                hidden={isOrderFinished}
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -1680,6 +1687,7 @@ const StaffOrderPage: React.FC = () => {
                         className="w-full h-12 sm:h-16 object-cover"
                       />
                       <button
+                        hidden={isOrderFinished}
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -1844,6 +1852,7 @@ const StaffOrderPage: React.FC = () => {
                           <div key={index} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-muted group">
                             <img src={url} alt={`Before ${isEssentials ? 'service' : 'wash'} ${index + 1}`} className="w-full h-full object-cover" />
                             <button
+                              hidden={isOrderFinished}
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1894,6 +1903,7 @@ const StaffOrderPage: React.FC = () => {
                           <div key={index} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-muted group">
                             <img src={url} alt={`After ${isEssentials ? 'service' : 'wash'} ${index + 1}`} className="w-full h-full object-cover" />
                             <button
+                              hidden={isOrderFinished}
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1964,6 +1974,7 @@ const StaffOrderPage: React.FC = () => {
                           <div key={index} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-muted group">
                             <img src={url} alt={`Photo ${index + 1}`} className="w-full h-full object-cover" />
                             <button
+                              hidden={isOrderFinished}
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -2018,6 +2029,7 @@ const StaffOrderPage: React.FC = () => {
                             <div key={index} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-muted group">
                               <img src={url} alt={`After service ${index + 1}`} className="w-full h-full object-cover" />
                               <button
+                                hidden={isOrderFinished}
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -2049,6 +2061,7 @@ const StaffOrderPage: React.FC = () => {
                           <div key={index} className="relative rounded-lg overflow-hidden border border-border bg-muted group">
                             <img src={url} alt={`Order media ${index + 1}`} className="w-full h-32 object-cover" />
                             <button
+                              hidden={isOrderFinished}
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();

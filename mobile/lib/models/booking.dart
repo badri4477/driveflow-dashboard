@@ -345,8 +345,13 @@ class Booking {
   final List<Map<String, String>> statusHistory;
   final BookingBilling? billing;
   final num? pickupDropPrice;
+
   /// Merchant-set base service price; null = catalogue price.
   final num? baseServiceAmountOverride;
+
+  /// Sum of approved parts on the order (parts: price x quantity).
+  final num approvedPartsTotal;
+
   /// Admin-set total the customer pays (general service); null = calculated.
   final num? totalPriceOverrideAmount;
 
@@ -394,6 +399,7 @@ class Booking {
     this.billing,
     this.pickupDropPrice,
     this.baseServiceAmountOverride,
+    this.approvedPartsTotal = 0,
     this.totalPriceOverrideAmount,
   });
 
@@ -626,7 +632,9 @@ class Booking {
     if (batteryTire?.isBatteryTireService == true) return true;
     return services.any((s) {
       final cat = (s.category ?? '').toLowerCase();
-      return cat.contains('battery') || cat.contains('tyre') || cat.contains('tire');
+      return cat.contains('battery') ||
+          cat.contains('tyre') ||
+          cat.contains('tire');
     });
   }
 
@@ -683,7 +691,8 @@ class Booking {
       return st == 'DELIVERED' && flag('general', true);
     }
     if (carWash?.isCarWashService == true) {
-      return (paymentStatus ?? '').toLowerCase() == 'paid' && flag('carWash', true);
+      return (paymentStatus ?? '').toLowerCase() == 'paid' &&
+          flag('carWash', true);
     }
     return (paymentStatus ?? '').toLowerCase() == 'paid';
   }
@@ -975,7 +984,9 @@ class Booking {
       status: (map['status'] ?? 'PENDING').toString(),
       date: (map['date'] ?? '').toString(),
       totalAmount: map['totalAmount'] is num ? (map['totalAmount'] as num) : 0,
-      finalAmount: map['finalAmount'] is num ? (map['finalAmount'] as num) : null,
+      finalAmount: map['finalAmount'] is num
+          ? (map['finalAmount'] as num)
+          : null,
       gstAmount: map['gstAmount'] is num ? (map['gstAmount'] as num) : null,
       discountAmount: map['discountAmount'] is num
           ? (map['discountAmount'] as num)
@@ -1021,7 +1032,17 @@ class Booking {
       baseServiceAmountOverride: map['baseServiceAmountOverride'] is num
           ? (map['baseServiceAmountOverride'] as num)
           : null,
-      totalPriceOverrideAmount: map['totalPriceOverride'] is Map &&
+      approvedPartsTotal: map['parts'] is List
+          ? (map['parts'] as List).whereType<Map>().fold<num>(
+              0,
+              (sum, p) =>
+                  sum +
+                  ((p['price'] is num) ? p['price'] as num : 0) *
+                      ((p['quantity'] is num) ? p['quantity'] as num : 1),
+            )
+          : 0,
+      totalPriceOverrideAmount:
+          map['totalPriceOverride'] is Map &&
               (map['totalPriceOverride'] as Map)['amount'] is num
           ? (map['totalPriceOverride'] as Map)['amount'] as num
           : null,

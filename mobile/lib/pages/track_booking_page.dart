@@ -1449,6 +1449,66 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
     return Booking.getStatusLabel(status, booking?.services);
   }
 
+  /// Opens/downloads the invoice: the merchant's uploaded file (signed
+  /// "attachment" URL) or the generated one. Used by the header icon and the
+  /// payment section's invoice button.
+  /// Pickup & drop charge shown in the general-service price estimate.
+  num _estimatePickup(Booking booking) {
+    final billed = booking.billing?.pickupDropPrice ?? 0;
+    return billed > 0 ? billed : (booking.pickupDropPrice ?? 0);
+  }
+
+  Future<void> _downloadInvoice(Booking? booking) async {
+    String? url = _resolveImageUrl(booking?.invoiceUrl);
+
+    // If no direct URL, fallback to auto-generation endpoint
+    if (url == null && booking != null) {
+      final token = await AppStorage().getToken();
+      if (token != null) {
+        url =
+            '${Env.apiBaseUrl}${ApiEndpoints.bookings}/${booking.id}/invoice?token=$token';
+      }
+    }
+
+    // Uploaded merchant invoice on S3: get a signed URL with
+    // "attachment" so the browser downloads it instead of
+    // previewing (same endpoint the web uses).
+    if (url != null && url.contains('.amazonaws.com/carzzi_uploads/')) {
+      try {
+        final ext =
+            RegExp(r'\.([a-zA-Z0-9]{2,5})(?:\?|$)').firstMatch(url)?.group(1) ??
+            'pdf';
+        final name = 'Carzzi_Invoice_${booking?.orderNumber ?? 'booking'}.$ext';
+        final query = Uri(
+          queryParameters: {'url': url, 'filename': name},
+        ).query;
+        final res = await ApiClient().getJson('/upload/download-url?$query');
+        final signed = res['url']?.toString();
+        if (signed != null && signed.isNotEmpty) url = signed;
+      } catch (_) {
+        // fall back to opening the file URL as before
+      }
+    }
+
+    if (url != null) {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(
+          uri,
+          mode: kIsWeb
+              ? LaunchMode.platformDefault
+              : LaunchMode.externalApplication,
+        );
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not launch invoice URL')),
+          );
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final booking = _booking;
@@ -1527,64 +1587,7 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
                 padding: const EdgeInsets.only(right: 5.0),
                 child: IconButton(
                   tooltip: 'Download Invoice',
-                  onPressed: () async {
-                    String? url = _resolveImageUrl(booking?.invoiceUrl);
-
-                    // If no direct URL, fallback to auto-generation endpoint
-                    if (url == null && booking != null) {
-                      final token = await AppStorage().getToken();
-                      if (token != null) {
-                        url =
-                            '${Env.apiBaseUrl}${ApiEndpoints.bookings}/${booking.id}/invoice?token=$token';
-                      }
-                    }
-
-                    // Uploaded merchant invoice on S3: get a signed URL with
-                    // "attachment" so the browser downloads it instead of
-                    // previewing (same endpoint the web uses).
-                    if (url != null &&
-                        url.contains('.amazonaws.com/carzzi_uploads/')) {
-                      try {
-                        final ext =
-                            RegExp(
-                              r'\.([a-zA-Z0-9]{2,5})(?:\?|$)',
-                            ).firstMatch(url)?.group(1) ??
-                            'pdf';
-                        final name =
-                            'Carzzi_Invoice_${booking?.orderNumber ?? 'booking'}.$ext';
-                        final query = Uri(
-                          queryParameters: {'url': url, 'filename': name},
-                        ).query;
-                        final res = await ApiClient().getJson(
-                          '/upload/download-url?$query',
-                        );
-                        final signed = res['url']?.toString();
-                        if (signed != null && signed.isNotEmpty) url = signed;
-                      } catch (_) {
-                        // fall back to opening the file URL as before
-                      }
-                    }
-
-                    if (url != null) {
-                      final uri = Uri.parse(url);
-                      if (await canLaunchUrl(uri)) {
-                        await launchUrl(
-                          uri,
-                          mode: kIsWeb
-                              ? LaunchMode.platformDefault
-                              : LaunchMode.externalApplication,
-                        );
-                      } else {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Could not launch invoice URL'),
-                            ),
-                          );
-                        }
-                      }
-                    }
-                  },
+                  onPressed: () => _downloadInvoice(booking),
                   icon: const Icon(Icons.download_rounded, size: 26),
                 ),
               ),
@@ -1781,7 +1784,7 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
                     double overrideAdjustment = 0;
                     if (booking.totalPriceOverrideAmount != null) {
                       final lineSum =
-                          servicesTotal +
+                          (isGeneralService ? 0 : servicesTotal) +
                           parts +
                           labour +
                           merchantGst +
@@ -3105,7 +3108,86 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
                                   ],
                                 ),
                               ],
-                              if ((booking.billing != null &&
+                              // Before the service center uploads the bill: one
+                              // estimate (service estimate + approved parts).
+                              // Pickup/drop, labour, GST and the total appear
+                              // once the bill is uploaded — parity with web.
+                              if (isGeneralService &&
+                                  (booking.billing?.invoiceNumber ?? '')
+                                      .isEmpty &&
+                                  (booking.billing?.fileUrl ?? '').isEmpty) ...[
+                                const SizedBox(height: 12),
+                                const Divider(height: 1),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Price Estimate',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? Colors.white
+                                        : Colors.black87,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'A guide to what your service may cost. It is not a charge — you pay the final bill after the service is completed.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? Colors.white60
+                                        : Colors.black54,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Estimated total',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w600,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : Colors.black87,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'Your bill (parts, labour, GST, pickup & drop) and invoice appear after the service is completed',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: isDark
+                                                  ? Colors.white60
+                                                  : Colors.black54,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      '₹${formatInrAmount(servicesTotal + booking.approvedPartsTotal + _estimatePickup(booking))}',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black87,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ] else if ((booking.billing != null &&
                                       (booking.billing!.total > 0 ||
                                           booking.billing!.invoiceNumber !=
                                               null)) ||
@@ -3148,11 +3230,15 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
                                   const Divider(height: 1),
                                   const SizedBox(height: 8),
                                 ],
-                                _buildCostRow(
-                                  'Base Service Amount',
-                                  '₹${servicesTotal.toInt()}',
-                                  isDark,
-                                ),
+                                // General service: the base price was only the
+                                // estimate — the bill is parts + labour +
+                                // pickup/drop + GST.
+                                if (!isGeneralService)
+                                  _buildCostRow(
+                                    'Base Service Amount',
+                                    '₹${servicesTotal.toInt()}',
+                                    isDark,
+                                  ),
                                 if ((booking.billing?.partsTotal ?? 0) > 0)
                                   _buildCostRow(
                                     'Parts Total',
@@ -3244,10 +3330,32 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
                                     ),
                                   ],
                                 ),
+                                if ((booking.billing?.fileUrl ?? '')
+                                    .isNotEmpty) ...[
+                                  const SizedBox(height: 12),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: OutlinedButton.icon(
+                                      onPressed: () =>
+                                          _downloadInvoice(booking),
+                                      icon: const Icon(
+                                        Icons.receipt_long_rounded,
+                                        size: 18,
+                                      ),
+                                      label: Text(
+                                        'View / download invoice'
+                                        '${(booking.billing?.invoiceNumber ?? '').isNotEmpty ? ' #${booking.billing!.invoiceNumber}' : ''}',
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size.fromHeight(48),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ] else ...[
                                 _buildCostRow(
                                   isGeneralService
-                                      ? 'Base Service Amount'
+                                      ? 'Estimated Service Price'
                                       : 'Subtotal',
                                   '₹${formatInrAmount(subtotal)}',
                                   isDark,

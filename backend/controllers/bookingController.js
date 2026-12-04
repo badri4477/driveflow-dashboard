@@ -394,6 +394,27 @@ export const resolveBookingBaseServiceTotal = async (booking) => {
   return total;
 };
 
+/**
+ * Base amount that is actually CHARGED in the order total.
+ * General service: the base price is only an estimate for the customer —
+ * once the merchant uploads the bill, the total is parts + labour + GST +
+ * pickup/drop, so this returns 0. Before billing (and for prepaid wash /
+ * tyre / battery orders) it is the normal base service total.
+ */
+export const resolveChargedBaseTotal = async (booking) => {
+  const billed = !!(booking?.billing?.invoiceNumber || booking?.billing?.fileUrl);
+  if (billed) {
+    const Service = (await import('../models/Service.js')).default;
+    const ids = (booking.services || []).map((s) => s?._id || s);
+    const services = await Service.find({ _id: { $in: ids } }).select('category name').lean();
+    const isGeneral = services.some(
+      (s) => s.category === 'Periodic' || s.category === 'Services' || /general service/i.test(s.name || '')
+    );
+    if (isGeneral) return 0;
+  }
+  return resolveBookingBaseServiceTotal(booking);
+};
+
 const formatTo12HourSlot = (date) => {
   const formatter = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Kolkata',
@@ -2521,7 +2542,7 @@ export const updateBookingDetails = async (req, res) => {
         Object.assign(booking.billing, billing);
         
         // Recalculate total instead of trusting billing.total from client
-        const servicesTotal = await resolveBookingBaseServiceTotal(booking);
+        const servicesTotal = await resolveChargedBaseTotal(booking);
         
         const partsTotal = Number(booking.billing.partsTotal || 0);
         const labourCost = Number(booking.billing.labourCost || 0);
@@ -2582,7 +2603,7 @@ export const updateBookingDetails = async (req, res) => {
         // Recalculate total amount
         const partsTotal = parts.reduce((acc, part) => acc + (part.price * part.quantity), 0);
         
-        const servicesTotal = await resolveBookingBaseServiceTotal(booking);
+        const servicesTotal = await resolveChargedBaseTotal(booking);
         
         const labourCost = Number(booking.billing?.labourCost || 0);
         const gst = Number(booking.billing?.gst || 0);
@@ -2619,7 +2640,7 @@ export const updateBookingDetails = async (req, res) => {
       }
 
       if (baseOverrideChanged && !billing && !parts) {
-        const servicesTotal = await resolveBookingBaseServiceTotal(booking);
+        const servicesTotal = await resolveChargedBaseTotal(booking);
         const partsTotal = Array.isArray(booking.parts) && booking.parts.length > 0
           ? booking.parts.reduce((acc, part) => acc + (Number(part.price) || 0) * (Number(part.quantity) || 0), 0)
           : Number(booking.billing?.partsTotal || 0);

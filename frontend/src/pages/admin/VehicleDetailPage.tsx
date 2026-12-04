@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import VehicleHealthIndicators from '@/components/VehicleHealthIndicators';
+import { useGlobalSync } from '@/hooks/useGlobalSync';
 
 const VehicleDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -48,6 +49,16 @@ const VehicleDetailPage: React.FC = () => {
       fetchData();
     }
   }, [id, navigate]);
+
+  // Merchant health saves (and other vehicle edits) show up live.
+  useGlobalSync({
+    entities: ['vehicle'],
+    onSync: () => {
+      if (!id) return;
+      vehicleService.getVehicleById(id).then(setVehicle).catch(() => {});
+    },
+    enabled: !!id,
+  });
 
   if (isLoading || !vehicle) {
     return <div className="p-8 text-center">Loading vehicle details...</div>;

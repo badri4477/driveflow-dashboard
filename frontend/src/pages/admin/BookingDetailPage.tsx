@@ -112,6 +112,7 @@ const BookingDetailPage: React.FC = () => {
       const name = service.name?.toLowerCase() || '';
       return cat === 'Periodic' || cat === 'Services' || name.includes('general service');
     }), [booking?.services]);
+  const isBilled = !!(booking?.billing?.invoiceNumber || booking?.billing?.fileUrl);
 
   const handleDownloadInvoice = async () => {
     if (!booking?._id) return;
@@ -810,55 +811,52 @@ const BookingDetailPage: React.FC = () => {
                </p>
              )}
              <div className="space-y-2 text-sm">
-                {isGeneralService && (
+                {/* General service — same as the customer's track page: before the bill
+                    is uploaded only an estimated total; after it, the real bill lines
+                    (parts, labour, pickup/drop, GST). The base price is never billed. */}
+                {isGeneralService && !isBilled && (
                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Base Service Amount:</span>
+                      <span className="text-muted-foreground">Estimated total:</span>
                       <span className="font-bold">₹{(() => {
-                        const override = getBaseServiceOverride(booking);
-                        if (override !== null) return override;
                         const serviceList = (Array.isArray(booking.services)
                           ? booking.services.filter((s): s is Service => typeof s === 'object' && s !== null)
                           : []) as Service[];
-                        const fromServices = serviceList.length > 0
-                          ? sumBookingServicesSubtotal(serviceList, vehicleRef, booking.selectedBrands, booking.serviceQuantities)
-                          : 0;
-                        if (fromServices > 0) return fromServices;
-                        const rest =
-                          (Number(booking.billing?.partsTotal) || 0) +
-                          (Number(booking.billing?.labourCost) || 0) +
-                          (Number(booking.billing?.gst) || 0) +
-                          (Number(booking.billing?.pickupDropPrice) || Number(booking.pickupDropPrice) || 0);
-                        return Math.max(0, (Number(booking.totalAmount) || 0) - rest);
+                        const serviceEstimate = Number(
+                          getBaseServiceOverride(booking) ??
+                            (serviceList.length > 0
+                              ? sumBookingServicesSubtotal(serviceList, vehicleRef, booking.selectedBrands, booking.serviceQuantities)
+                              : 0)
+                        ) || 0;
+                        const approvedParts = (booking.parts || []).reduce(
+                          (acc, p) => acc + (Number(p.price) || 0) * (Number(p.quantity) || 1), 0);
+                        const pickup = Number(booking.billing?.pickupDropPrice || booking.pickupDropPrice) || 0;
+                        return serviceEstimate + approvedParts + pickup;
                       })()}</span>
                    </div>
                 )}
-                {isGeneralService && (
+                {isGeneralService && isBilled && (
+                  <>
                    <div className="flex justify-between">
                       <span className="text-muted-foreground">Parts Total:</span>
                       <span className="font-bold">₹{booking.billing?.partsTotal != null
                         ? Number(booking.billing.partsTotal) || 0
                         : (booking.parts || []).reduce((acc, p) => acc + (Number(p.price) || 0) * (Number(p.quantity) || 0), 0)}</span>
                    </div>
-                )}
-                {isGeneralService && (
                    <div className="flex justify-between">
                       <span className="text-muted-foreground">Labour Cost:</span>
                       <span className="font-bold">₹{Number(booking.billing?.labourCost) || 0}</span>
                    </div>
-                )}
-                {isGeneralService && (
                    <div className="flex justify-between">
                       <span className="text-muted-foreground">Pickup/Drop Price:</span>
                       <span className="font-bold">₹{booking.billing?.pickupDropPrice || booking.pickupDropPrice || 0}</span>
                    </div>
-                )}
-                {isGeneralService && (
                    <div className="flex justify-between">
                       <span className="text-muted-foreground">GST:</span>
                       <span className="font-bold">₹{Number(booking.billing?.gst) || 0}</span>
                    </div>
+                  </>
                 )}
-                
+
                 {booking.gstAmount && booking.gstAmount > 0 && !isGeneralService ? (
                   <>
                     <div className="flex justify-between">
@@ -892,7 +890,7 @@ const BookingDetailPage: React.FC = () => {
                        </span>
                     </div>
                   </>
-                ) : (
+                ) : isGeneralService && !isBilled ? null : (
                   <div className="flex justify-between">
                      <span className="text-muted-foreground">Total Amount:</span>
                      <span className="font-bold">
@@ -917,6 +915,17 @@ const BookingDetailPage: React.FC = () => {
                    </span>
                 </div>
 
+                {/* General service: the merchant's uploaded bill, once it exists. */}
+                {isGeneralService && booking.billing?.fileUrl && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadInvoice}
+                    className="w-full mt-2 py-2 border border-border rounded-xl text-xs font-semibold text-foreground hover:bg-muted transition-colors flex items-center justify-center gap-2"
+                  >
+                    <FileText className="w-4 h-4" />
+                    View / download invoice
+                  </button>
+                )}
                 {booking.paymentStatus === 'paid' && !isGeneralService && (
                   <button
                     onClick={handleDownloadInvoice}

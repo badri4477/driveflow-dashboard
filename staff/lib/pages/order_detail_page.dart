@@ -492,6 +492,11 @@ class _StaffOrderDetailPageState extends State<StaffOrderDetailPage> {
   }
 
   bool _canUploadPhotosForBooking(BookingDetail booking) {
+    // Photos are locked once the order is delivered/completed (web parity).
+    final status = _normalizeStatus(booking.status);
+    if (status == 'DELIVERED' || status == 'COMPLETED' || status == 'CANCELLED') {
+      return false;
+    }
     if (booking.carWash?.isCarWashService == true ||
         booking.batteryTire?.isBatteryTireService == true) {
       return true;

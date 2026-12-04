@@ -2,7 +2,7 @@ import ApprovalRequest from '../models/ApprovalRequest.js';
 import Booking from '../models/Booking.js';
 import User from '../models/User.js';
 import { getIO, emitChatMessage } from '../socket.js';
-import { emitBookingUpdate, resolveBookingBaseServiceTotal } from './bookingController.js';
+import { emitBookingUpdate, resolveBookingBaseServiceTotal, resolveChargedBaseTotal } from './bookingController.js';
 import { emitEntitySync } from '../utils/syncService.js';
 
 import { sendPushToUser } from '../utils/pushService.js';
@@ -149,6 +149,8 @@ export const createApproval = async (req, res) => {
           approval: {
             partName: data.name || 'Unnamed Additional Part',
             amount: Number(data.price) * Number(data.quantity || 1),
+            unitPrice: Number(data.price),
+            quantity: Number(data.quantity || 1),
             status: 'pending',
             approvalId: createdApproval._id,
             image: data.image
@@ -299,7 +301,7 @@ export const updateApprovalStatus = async (req, res) => {
 
     // Update corresponding chat message
     try {
-        const chatMessage = await Message.findOne({ 'approval.approvalId': approval._id });
+        const chatMessage = await Message.findOne({ 'approval.approvalId': approval._id }).sort({ createdAt: 1 });
         if (chatMessage) {
             chatMessage.approval.status = status.toLowerCase();
             if (status === 'Rejected' && adminComment) {
@@ -315,31 +317,40 @@ export const updateApprovalStatus = async (req, res) => {
         const partName = approval.data?.name || 'Additional Part';
         const senderId = resolvedBy || (booking ? booking.user : null) || req.user?._id;
 
-        if (senderId) {
-            if (status === 'Rejected') {
-                const rejectionText = `❌ Rejected part request: ${partName}${adminComment ? ` - Reason: ${adminComment}` : ''}`;
-                const rejectionMessage = new Message({
+        if (senderId && (status === 'Approved' || status === 'Rejected')) {
+            // Reply with the same part card the merchant sent (image, quantity,
+            // price, total) carrying the outcome, instead of a plain text line.
+            const unitPrice = Number(approval.data?.price) || 0;
+            const quantity = Number(approval.data?.quantity || 1);
+            const replyMessage = new Message({
+                bookingId: approval.relatedId,
+                sender: senderId,
+                text: `${status === 'Approved' ? 'Approved' : 'Rejected'} part request: ${partName}`,
+                type: 'approval',
+                recipientRole: 'all',
+                approval: {
+                    partName,
+                    amount: unitPrice * quantity,
+                    unitPrice,
+                    quantity,
+                    status: status.toLowerCase(),
+                    approvalId: approval._id,
+                    image: approval.data?.image
+                }
+            });
+            await replyMessage.save();
+            emitChatMessage(approval.relatedId, await replyMessage.populate('sender', '_id name role'));
+
+            if (status === 'Rejected' && adminComment) {
+                const reasonMessage = new Message({
                     bookingId: approval.relatedId,
                     sender: senderId,
-                    text: rejectionText,
+                    text: `Reason: ${adminComment}`,
                     type: 'text',
                     recipientRole: 'all'
                 });
-                await rejectionMessage.save();
-                const populatedRejection = await rejectionMessage.populate('sender', '_id name role');
-                emitChatMessage(approval.relatedId, populatedRejection);
-            } else if (status === 'Approved') {
-                const approvalText = `✅ Approved part request: ${partName}`;
-                const approvalMessage = new Message({
-                    bookingId: approval.relatedId,
-                    sender: senderId,
-                    text: approvalText,
-                    type: 'text',
-                    recipientRole: 'all'
-                });
-                await approvalMessage.save();
-                const populatedApproval = await approvalMessage.populate('sender', '_id name role');
-                emitChatMessage(approval.relatedId, populatedApproval);
+                await reasonMessage.save();
+                emitChatMessage(approval.relatedId, await reasonMessage.populate('sender', '_id name role'));
             }
         }
     } catch (err) {
@@ -418,7 +429,7 @@ export const updateApprovalStatus = async (req, res) => {
           });
 
           // 3. Recalculate totalAmount
-          const servicesTotal = await resolveBookingBaseServiceTotal(booking);
+          const servicesTotal = await resolveChargedBaseTotal(booking);
 
           const partsTotal = booking.parts.reduce((acc, part) => acc + (Number(part.price) * Number(part.quantity)), 0);
 
@@ -469,7 +480,7 @@ export const updateApprovalStatus = async (req, res) => {
           booking.billing.labourCost = (booking.billing.labourCost || 0) + Number(amount);
           
           // Recalculate billing total
-          const servicesTotal = await resolveBookingBaseServiceTotal(booking);
+          const servicesTotal = await resolveChargedBaseTotal(booking);
 
           const partsTotal = booking.billing.partsTotal || 0;
           const labourCost = booking.billing.labourCost;

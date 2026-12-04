@@ -70,15 +70,18 @@ const BaseServiceAmountEditor: React.FC<BaseServiceAmountEditorProps> = ({ booki
           <IndianRupee className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             id="base-service-amount"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={999999}
+            // Plain text box (no number-spinner arrows); digits only, up to 6.
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={6}
+            placeholder="0"
             value={value}
             disabled={locked || saving}
             onChange={(e) => {
-              if (e.target.value.replace('.', '').length > 8) return;
-              setValue(e.target.value);
+              const v = e.target.value;
+              if (v !== '' && !/^\d+$/.test(v)) return;
+              setValue(v);
             }}
             aria-invalid={invalid}
             className="w-full h-11 pl-9 pr-3 border border-input rounded-md text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:bg-gray-50 disabled:text-gray-500"
@@ -104,7 +107,9 @@ const BaseServiceAmountEditor: React.FC<BaseServiceAmountEditorProps> = ({ booki
           </button>
         )}
       </div>
-      {invalid && <p className="text-xs text-red-600">Enter an amount between 0 and 999999.</p>}
+      {invalid && value.trim() !== '' && (
+        <p className="text-xs text-red-600">Enter an amount between 0 and 999999.</p>
+      )}
       {locked && (
         <p className="text-xs text-muted-foreground">Locked after the service is completed or paid.</p>
       )}

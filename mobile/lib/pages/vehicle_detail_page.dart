@@ -674,7 +674,12 @@ class _VehicleDetailPageState extends State<VehicleDetailPage>
     required Color barTrack,
     required String locale,
   }) {
-    final pct = computeVehicleHealthPercent(data, vehicleMileage);
+    final pct = computeVehicleHealthPercent(
+      data,
+      vehicleMileage,
+      baselineAt: _vehicle.healthPercentBaselineAt,
+      sharedPercent: _vehicle.healthPercentDisplay,
+    );
     final fixedKm = data['fixedKm'];
     final fixedDays = data['fixedDays'];
     final kmFmt = NumberFormat.decimalPattern(locale);

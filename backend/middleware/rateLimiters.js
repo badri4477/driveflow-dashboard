@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import { getAppEnv } from '../utils/appEnvironment.js';
 import { getTokenFromRequest } from '../utils/authCookie.js';
@@ -84,7 +84,9 @@ const rateLimitIdentity = (req) => {
       // fall through to IP
     }
   }
-  return req.ip;
+  // ipKeyGenerator groups IPv6 addresses by subnet so one user can't dodge
+  // the limit by rotating the last part of their address.
+  return ipKeyGenerator(req.ip || '');
 };
 
 // Global safety net: every API endpoint gets its own 200-requests-per-minute
@@ -108,7 +110,7 @@ export const vahanLookupLimiter = rateLimit({
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => (req.user?._id ? `u:${req.user._id}` : req.ip),
+  keyGenerator: (req) => (req.user?._id ? `u:${req.user._id}` : ipKeyGenerator(req.ip || '')),
   message: { message: 'Too many vehicle lookups. Please wait a while or enter details manually.' },
   skip: () => getAppEnv() !== 'production',
 });

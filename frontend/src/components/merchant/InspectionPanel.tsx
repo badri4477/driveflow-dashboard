@@ -127,19 +127,8 @@ const InspectionPanel: React.FC<InspectionPanelProps> = ({ booking, onUpdate }) 
         )}
       </div>
 
-      {/* Damage Report & Photos Section */}
+      {/* Vehicle Photos Section */}
       <div className="space-y-4 pt-2 border-t border-border">
-        <div>
-          <label className="text-sm font-medium mb-1.5 block">Damage Report / Inspection Findings</label>
-          <textarea
-            value={damageReport}
-            onChange={(e) => setDamageReport(e.target.value)}
-            disabled={isCompleted}
-            placeholder="Describe any damages or findings from the initial inspection..."
-            className="w-full p-3 border border-input rounded-md text-sm min-h-[100px] focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:bg-gray-50 disabled:text-gray-500"
-          />
-        </div>
-
         <div>
           <label className="text-sm font-medium mb-3 block">Vehicle Photos (4 Sides Required)</label>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">

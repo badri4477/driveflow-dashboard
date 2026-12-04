@@ -38,6 +38,9 @@ interface Message {
     status: 'pending' | 'approved' | 'rejected';
     approvalId: string;
     image?: string;
+    /** Per-item price and quantity (sent by the backend with each part request). */
+    unitPrice?: number;
+    quantity?: number;
   };
   createdAt: string;
   senderId?: string;
@@ -425,7 +428,15 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ bookingId, status, onUpdate, fo
                                     <img src={msg.approval.image} alt={msg.approval.partName} className="rounded-md my-1.5 w-full object-cover max-h-32" />
                                   )}
                                   <p className="font-bold text-xs mb-0.5 break-words [overflow-wrap:anywhere]">{msg.approval.partName}</p>
-                                  <p className="text-[10px] opacity-70 mb-2.5 font-medium">Amount: ₹{msg.approval.amount}</p>
+                                  {msg.approval.quantity != null && (
+                                    <p className="text-[10px] opacity-70 font-medium tabular-nums">Quantity: {msg.approval.quantity}</p>
+                                  )}
+                                  {msg.approval.unitPrice != null && (
+                                    <p className="text-[10px] opacity-70 font-medium tabular-nums">Price per item: ₹{msg.approval.unitPrice}</p>
+                                  )}
+                                  <p className="text-[10px] opacity-70 mb-2.5 font-medium tabular-nums">
+                                    {msg.approval.quantity != null ? 'Total' : 'Amount'}: ₹{msg.approval.amount}
+                                  </p>
 
                                   {msg.approval.status === 'pending' && !isSelf && (user?.role === 'customer' || !user) && (
                                     <div className="flex gap-1.5">

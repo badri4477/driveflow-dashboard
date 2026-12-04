@@ -28,6 +28,9 @@ const messageSchema = new mongoose.Schema({
   approval: {
     partName: String,
     amount: Number,
+    // Per-item price and quantity, so the customer sees the full request.
+    unitPrice: Number,
+    quantity: Number,
     status: {
       type: String,
       enum: ['pending', 'approved', 'rejected'],

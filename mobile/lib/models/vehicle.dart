@@ -27,6 +27,10 @@ class Vehicle {
   final String? manufacturingMonthYear;
   final String? insuranceValidUpto;
   final String? registrationValidUpto;
+  // Health display (same fields the web uses): baseline date for the
+  // −1%/day mode and the server-computed shared percent.
+  final DateTime? healthPercentBaselineAt;
+  final num? healthPercentDisplay;
 
   Vehicle({
     required this.id,
@@ -56,6 +60,8 @@ class Vehicle {
     this.manufacturingMonthYear,
     this.insuranceValidUpto,
     this.registrationValidUpto,
+    this.healthPercentBaselineAt,
+    this.healthPercentDisplay,
   });
 
   factory Vehicle.fromJson(Map<String, dynamic> json) {
@@ -82,6 +88,12 @@ class Vehicle {
       manufacturingMonthYear: json['manufacturingMonthYear']?.toString(),
       insuranceValidUpto: json['insuranceValidUpto']?.toString(),
       registrationValidUpto: json['registrationValidUpto']?.toString(),
+      healthPercentBaselineAt: json['healthPercentBaselineAt'] != null
+          ? DateTime.tryParse(json['healthPercentBaselineAt'].toString())
+          : null,
+      healthPercentDisplay: json['healthPercentDisplay'] is num
+          ? json['healthPercentDisplay'] as num
+          : null,
       healthIndicators: json['healthIndicators'] is Map
           ? Map<String, dynamic>.from(json['healthIndicators'])
           : null,

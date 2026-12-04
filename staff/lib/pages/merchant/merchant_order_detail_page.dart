@@ -242,27 +242,78 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
             _serviceStartedLocally = true;
           }
 
-          // Sync inspection data
-          _frontPhoto = data.inspection?.frontPhoto;
-          _backPhoto = data.inspection?.backPhoto;
-          _leftPhoto = data.inspection?.leftPhoto;
-          _rightPhoto = data.inspection?.rightPhoto;
-          _damageReportController.text = data.inspection?.damageReport ?? '';
+          // Sync inspection data — but keep anything the merchant changed and
+          // hasn't saved yet (e.g. photos uploaded, then the price updated,
+          // which reloads the booking). A field is "unsaved" when it differs
+          // from what the server had on the previous load.
+          final prevIns = previousBooking?.id == data.id
+              ? previousBooking?.inspection
+              : null;
+          String? keepUnsaved(
+            String? local,
+            String? prevServer,
+            String? server,
+          ) => (previousBooking?.id == data.id && local != prevServer)
+              ? local
+              : server;
+          _frontPhoto = keepUnsaved(
+            _frontPhoto,
+            prevIns?.frontPhoto,
+            data.inspection?.frontPhoto,
+          );
+          _backPhoto = keepUnsaved(
+            _backPhoto,
+            prevIns?.backPhoto,
+            data.inspection?.backPhoto,
+          );
+          _leftPhoto = keepUnsaved(
+            _leftPhoto,
+            prevIns?.leftPhoto,
+            data.inspection?.leftPhoto,
+          );
+          _rightPhoto = keepUnsaved(
+            _rightPhoto,
+            prevIns?.rightPhoto,
+            data.inspection?.rightPhoto,
+          );
+          final damage = keepUnsaved(
+            _damageReportController.text,
+            prevIns?.damageReport ?? '',
+            data.inspection?.damageReport ?? '',
+          );
+          if (_damageReportController.text != damage) {
+            _damageReportController.text = damage ?? '';
+          }
 
           // Sync controllers with loaded data
           _invoiceNumberController.text = data.billing?.invoiceNumber ?? '';
           // Same initial values as web BillUploadPanel: empty instead of
           // "0" (so typing doesn't give "0100"), parts from recorded parts.
-          final recordedParts = _recordedPartsTotal(data);
-          _partsCostController.text = recordedParts > 0
-              ? _amountText(recordedParts)
-              : '';
-          final labour = data.billing?.labourCost ?? 0;
-          _labourCostController.text = labour > 0 ? _amountText(labour) : '';
-          final gst = data.billing?.gst ?? 0;
-          _gstController.text = gst > 0 ? _amountText(gst) : '';
-          _pickupDropPriceController.text = _amountText(_pickupDropFor(data));
-          _baseAmountController.text = _amountText(_baseServiceAmount(data));
+          // Billing amounts: like the inspection fields above, an amount the
+          // merchant has typed but not submitted survives a reload (socket
+          // updates reload the booking while they're editing).
+          final samePrev =
+              previousBooking != null && previousBooking.id == data.id;
+          String amt(num v) => v > 0 ? _amountText(v) : '';
+          void sync(
+            TextEditingController c,
+            String Function(BookingDetail) value,
+          ) {
+            final edited = samePrev && c.text != value(previousBooking);
+            if (!edited) c.text = value(data);
+          }
+
+          sync(_partsCostController, (b) => amt(_recordedPartsTotal(b)));
+          sync(_labourCostController, (b) => amt(b.billing?.labourCost ?? 0));
+          sync(_gstController, (b) => amt(b.billing?.gst ?? 0));
+          sync(
+            _pickupDropPriceController,
+            (b) => _amountText(_pickupDropFor(b)),
+          );
+          sync(
+            _baseAmountController,
+            (b) => _amountText(_baseServiceAmount(b)),
+          );
           if (data.billing?.invoiceDate != null) {
             _selectedInvoiceDate = DateTime.parse(data.billing!.invoiceDate!);
             _invoiceDateController.text = DateFormat(
@@ -1412,7 +1463,6 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
 
   // ---- Billing (mirrors web BillUploadPanel) ----
 
-  bool _pickupDropLoading = false;
   String? _pickupDropRefKey;
 
   /// Web auto-fills Pickup/Drop from the vehicle price list (brand + model);
@@ -1423,7 +1473,6 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
     final key = '$make|$model|${b.vehicleVariant ?? ''}|${b.vehicleFuel ?? ''}';
     if (key == _pickupDropRefKey) return;
     _pickupDropRefKey = key;
-    if (mounted) setState(() => _pickupDropLoading = true);
     final ref = await _vehicleService.searchReference(
       make: make,
       model: model,
@@ -1433,7 +1482,6 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
     if (!mounted) return;
     final fromRef = num.tryParse('${ref?['pickup_drop_price'] ?? ''}');
     setState(() {
-      _pickupDropLoading = false;
       final price = (fromRef != null && fromRef >= 0)
           ? fromRef
           : _pickupDropFor(b);
@@ -1471,35 +1519,24 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
     return (total - rest).clamp(0, double.infinity);
   }
 
-  num _billingTotal() {
+  bool _billIsPaid() => (_booking?.paymentStatus ?? '').toLowerCase() == 'paid';
+
+  bool _serviceIsCompleted() => const {
+    'SERVICE_COMPLETED',
+    'OUT_FOR_DELIVERY',
+    'DELIVERED',
+    'COMPLETED',
+  }.contains((_booking?.status ?? '').toUpperCase());
+
+  /// What the merchant sees: parts + labour + GST. Pickup & drop is still
+  /// added to the saved bill the customer pays.
+  num _merchantTotal() {
     num n(TextEditingController c) => num.tryParse(c.text) ?? 0;
-    return _baseServiceAmount(_booking!) +
-        n(_partsCostController) +
-        n(_labourCostController) +
-        n(_gstController) +
-        n(_pickupDropPriceController);
+    return n(_partsCostController) + n(_labourCostController) + n(_gstController);
   }
 
   /// Same rules as web; returns an error message or null.
   String? _validateBilling() {
-    final invoice = _invoiceNumberController.text.trim();
-    if (invoice.isEmpty) return 'Invoice Number is required';
-    if (!RegExp(r'^[A-Za-z0-9]+$').hasMatch(invoice)) {
-      return 'Invoice Number must contain only letters and digits (no special characters)';
-    }
-    if (invoice.length > 20) {
-      return 'Invoice Number cannot exceed 20 characters';
-    }
-    final date = _selectedInvoiceDate;
-    if (date == null) return 'Please enter a valid invoice date';
-    final now = DateTime.now();
-    if (DateTime(
-      date.year,
-      date.month,
-      date.day,
-    ).isAfter(DateTime(now.year, now.month, now.day))) {
-      return 'Invoice date cannot be a future date';
-    }
     for (final (label, c) in [
       ('Parts Cost', _partsCostController),
       ('Labour Cost', _labourCostController),
@@ -2223,63 +2260,6 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  'Damage Report / Findings',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.grey[300] : const Color(0xFF374151),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _damageReportController,
-                  maxLines: 4,
-                  enabled: !isCompleted,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: isDark ? Colors.white : Colors.black,
-                  ),
-                  decoration: InputDecoration(
-                    hintText:
-                        'Describe any damages or findings from the initial inspection...',
-                    hintStyle: TextStyle(
-                      color: isDark ? Colors.grey[600] : Colors.grey[400],
-                      fontSize: 13,
-                    ),
-                    filled: true,
-                    fillColor: isCompleted
-                        ? (isDark
-                              ? AppColors.backgroundSurface
-                              : const Color(0xFFF9FAFB))
-                        : (isDark ? AppColors.backgroundSurface : Colors.white),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: isDark
-                            ? AppColors.borderColor
-                            : const Color(0xFFE5E7EB),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: isDark
-                            ? AppColors.borderColor
-                            : const Color(0xFFE5E7EB),
-                      ),
-                    ),
-                    disabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: isDark
-                            ? AppColors.borderColor
-                            : const Color(0xFFE5E7EB),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
                   'Vehicle Photos (4 Sides Required)',
                   style: TextStyle(
                     fontSize: 14,
@@ -2563,14 +2543,18 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
         TextField(
           controller: _baseAmountController,
           enabled: !locked && !_savingBaseAmount,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          keyboardType: TextInputType.number,
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'^\d{0,6}(\.\d{0,2})?')),
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(6),
           ],
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             prefixText: '₹ ',
-            errorText: invalid ? 'Enter an amount between 0 and 999999' : null,
+            hintText: '0',
+            errorText: invalid && _baseAmountController.text.trim().isNotEmpty
+                ? 'Enter an amount between 0 and 999999'
+                : null,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
             isDense: true,
           ),
@@ -2599,7 +2583,9 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
             if (isOverridden && !locked) ...[
               const SizedBox(width: 8),
               TextButton.icon(
-                onPressed: _savingBaseAmount ? null : () => _saveBaseAmount(null),
+                onPressed: _savingBaseAmount
+                    ? null
+                    : () => _saveBaseAmount(null),
                 icon: const Icon(Icons.restart_alt, size: 18),
                 label: const Text('Reset'),
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -3744,6 +3730,17 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
   Future<void> _saveServiceData() async {
     if (_booking == null) return;
 
+    // Saving here ends the service step and unlocks QC, so at least one
+    // all 4 after-service photos (saved + newly added) are required — same
+    // rule as the merchant web (MediaUploadPanel).
+    final savedAfter = _booking!.serviceExecution?.afterPhotos ?? const [];
+    if (savedAfter.length + _newAfterPhotos.length < 4) {
+      StatusFeedback.auto(
+        'Please upload all 4 after service photos before saving.',
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
     try {
       // 1. Upload images for new service parts
@@ -4000,14 +3997,11 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // Bill is final once the service is completed / delivered / paid
     // (merchant can't change status after completion either).
-    final billLocked =
-        (_booking!.paymentStatus ?? '').toLowerCase() == 'paid' ||
-        const {
-          'SERVICE_COMPLETED',
-          'OUT_FOR_DELIVERY',
-          'DELIVERED',
-          'COMPLETED',
-        }.contains(_booking!.status.toUpperCase());
+    // Parts / labour / GST / invoice stay editable after the bill is
+    // submitted (merchant can correct it, same as web's Edit Bill Details);
+    // only a paid order is final.
+    final billLocked = _billIsPaid();
+    final billSubmitted = _serviceIsCompleted();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, _fabClearance),
@@ -4015,74 +4009,6 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _sectionTitle(Icons.receipt_long_rounded, 'Invoice Details'),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _invoiceNumberController,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
-              LengthLimitingTextInputFormatter(20),
-            ],
-            style: TextStyle(color: isDark ? Colors.white : Colors.black),
-            decoration: InputDecoration(
-              labelText: 'Invoice Number',
-              labelStyle: TextStyle(
-                color: isDark ? Colors.grey[400] : Colors.grey[700],
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.1)
-                      : const Color(0xFFE5E7EB),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          InkWell(
-            onTap: () async {
-              final DateTime? picked = await showDatePicker(
-                context: context,
-                initialDate: _selectedInvoiceDate ?? DateTime.now(),
-                firstDate: DateTime(2020),
-                lastDate: DateTime(2100),
-              );
-              if (picked != null) {
-                setState(() {
-                  _selectedInvoiceDate = picked;
-                  _invoiceDateController.text = DateFormat(
-                    'yyyy-MM-dd',
-                  ).format(picked);
-                });
-              }
-            },
-            child: TextField(
-              controller: _invoiceDateController,
-              enabled: false,
-              style: TextStyle(color: isDark ? Colors.white : Colors.black),
-              decoration: InputDecoration(
-                labelText: 'Invoice Date',
-                labelStyle: TextStyle(
-                  color: isDark ? Colors.grey[400] : Colors.grey[700],
-                ),
-                suffixIcon: const Icon(Icons.calendar_today),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                disabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : const Color(0xFFE5E7EB),
-                  ),
-                ),
-              ),
-            ),
-          ),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -4182,65 +4108,6 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _pickupDropPriceController,
-                  keyboardType: TextInputType.number,
-                  readOnly: true,
-                  enabled: false,
-                  style: TextStyle(color: isDark ? Colors.white : Colors.black),
-                  decoration: InputDecoration(
-                    labelText: 'Pickup/Drop Price',
-                    labelStyle: TextStyle(
-                      color: isDark ? Colors.grey[400] : Colors.grey[700],
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.1)
-                            : const Color(0xFFE5E7EB),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 6, left: 4),
-            child: Row(
-              children: [
-                if (_pickupDropLoading) ...[
-                  const SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(strokeWidth: 1.5),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: Text(
-                    _pickupDropLoading
-                        ? 'Looking up price for this vehicle…'
-                        : 'Auto-filled from vehicle brand & model (not editable)',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark
-                          ? Colors.grey[500]
-                          : const Color(0xFF6B7280),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
           // Total Amount — read-only, live (base service + parts + labour +
           // GST + pickup/drop), same as web.
           Container(
@@ -4270,7 +4137,7 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Includes base service ₹${_amountText(_baseServiceAmount(_booking!))}',
+                        'Parts + labour + GST + pickup/drop',
                         style: TextStyle(
                           fontSize: 12,
                           color: isDark
@@ -4282,7 +4149,7 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
                   ),
                 ),
                 Text(
-                  '₹${_amountText(_billingTotal())}',
+                  '₹${_amountText(_merchantTotal())}',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -4409,7 +4276,7 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Bill submitted and service completed. The bill can no longer be changed.',
+                      'Payment received. The bill can no longer be changed.',
                       style: TextStyle(
                         fontSize: 14,
                         color: isDark
@@ -4437,7 +4304,9 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
                 child: Text(
                   _isSaving
                       ? 'Submitting...'
-                      : 'Submit Bill & Complete Service',
+                      : (billSubmitted
+                            ? 'Update Bill'
+                            : 'Submit Bill & Complete Service'),
                 ),
               ),
             ),
@@ -4448,6 +4317,13 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
 
   Future<void> _submitBilling() async {
     if (_booking == null) return;
+    if (_billIsPaid()) {
+      StatusFeedback.auto(
+        'Payment received. The bill can no longer be changed.',
+      );
+      return;
+    }
+    final wasCompleted = _serviceIsCompleted();
 
     // Validate
     if (!(_booking!.inspection?.completedAt != null)) {
@@ -4497,12 +4373,7 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
       final gst = double.tryParse(_gstController.text) ?? 0.0;
       final pickupDropPrice =
           double.tryParse(_pickupDropPriceController.text) ?? 0.0;
-      final total =
-          _baseServiceAmount(_booking!) +
-          partsCost +
-          labourCost +
-          gst +
-          pickupDropPrice;
+      final total = partsCost + labourCost + gst + pickupDropPrice;
 
       await _service.updateBookingDetails(_booking!.id, {
         'billing': {
@@ -4540,8 +4411,10 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
       if (mounted) {
         await showCountdownRedirect(
           context,
-          title: 'Bill submitted',
-          message: 'Bill submitted and service completed.',
+          title: wasCompleted ? 'Bill updated' : 'Bill submitted',
+          message: wasCompleted
+              ? 'The bill has been updated.'
+              : 'Bill submitted and service completed.',
           route: '/merchant-dashboard',
         );
       }
@@ -5364,8 +5237,18 @@ class _ChatDialogState extends State<_ChatDialog> {
                     color: isDark ? Colors.white : Colors.black,
                   ),
                 ),
+                if (approval['quantity'] != null)
+                  Text(
+                    'Quantity: ${approval['quantity']}',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                if (approval['unitPrice'] != null)
+                  Text(
+                    'Price per item: ₹${approval['unitPrice']}',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
                 Text(
-                  'Amount: ₹$amount',
+                  '${approval['quantity'] != null ? 'Total' : 'Amount'}: ₹$amount',
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
                 Divider(

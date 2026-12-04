@@ -513,14 +513,29 @@ class _ChatPageState extends State<ChatPage> {
               style: const TextStyle(fontSize: 12),
             ),
           ],
+          if (approval.quantity != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Quantity: ${approval.quantity}',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+          if (approval.unitPrice != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Price per item: ₹${approval.unitPrice}',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
           if (approval.amount != null) ...[
             const SizedBox(height: 4),
             Text(
-              'Price: ₹${approval.amount}',
+              '${approval.quantity != null ? 'Total' : 'Price'}: ₹${approval.amount}',
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
             ),
           ],
-          if (isPending && approvalImageUrl != null) ...[
+          // Part photo stays visible after approval/rejection too.
+          if (approvalImageUrl != null) ...[
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(10),

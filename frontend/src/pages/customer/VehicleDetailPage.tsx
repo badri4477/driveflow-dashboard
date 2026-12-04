@@ -7,6 +7,7 @@ import { getVehicleReference } from '@/services/vehicleReferenceService';
 import { AutocompleteField, FUEL_TYPE_OPTIONS, ReferenceRecord } from './AddVehiclePage';
 import { isValidLicensePlate } from '@/lib/formValidation';
 import { vehicleInfoRows } from '@/lib/vehicleInfo';
+import { useGlobalSync } from '@/hooks/useGlobalSync';
 import { toast } from 'sonner';
 import {
   Car,
@@ -223,6 +224,13 @@ const CustomerVehicleDetailPage: React.FC = () => {
     queryFn: () => id ? vehicleService.getVehicleById(id) : Promise.reject('No vehicle ID'),
     enabled: !!id,
     staleTime: 0, // Always refetch when cache invalidated
+  });
+
+  // Merchant health saves (and other vehicle edits) show up live.
+  useGlobalSync({
+    entities: ['vehicle'],
+    onSync: () => queryClient.invalidateQueries({ queryKey: ['vehicle', id] }),
+    enabled: !!id,
   });
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({

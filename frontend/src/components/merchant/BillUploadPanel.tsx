@@ -84,6 +84,20 @@ const BillUploadPanel: React.FC<BillUploadPanelProps> = ({ booking, onUploadComp
   const [isUploaded, setIsUploaded] = useState(!!booking.billing?.fileUrl);
   const [loading, setLoading] = useState(false);
   const [pickupDropLoading, setPickupDropLoading] = useState(false);
+  // Every price is editable on the bill; a paid bill is final.
+  const pickupEditedRef = React.useRef(false);
+  const isPaid = String(booking.paymentStatus || '').toLowerCase() === 'paid';
+  const serviceCompleted = ['SERVICE_COMPLETED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED'].includes(
+    String(booking.status || '').toUpperCase()
+  );
+  const num = (v: unknown) => parseFloat(String(v ?? '')) || 0;
+  // The base service price is only the customer's estimate — the bill total is
+  // parts + labour + GST + pickup/drop (same rule as the backend).
+  const computedTotal =
+    num(formData.partsCost) + num(formData.labourCost) + num(formData.gst) + num(formData.pickupDropPrice);
+  // What the merchant sees: their own charges only (parts + labour + GST).
+  // Pickup & drop is still added to the saved bill the customer pays.
+  const merchantTotal = num(formData.partsCost) + num(formData.labourCost) + num(formData.gst);
 
   const recalcTotal = (
     partsCost: string,
@@ -141,6 +155,7 @@ const BillUploadPanel: React.FC<BillUploadPanelProps> = ({ booking, onUploadComp
 
         if (!cancelled) {
           setVehicleRef(details ?? null);
+          if (pickupEditedRef.current) return;
           setFormData((prev) => {
             const baseAmount = getBaseServiceAmount(booking, details);
             const parts = parseFloat(prev.partsCost) || 0;
@@ -222,16 +237,18 @@ const BillUploadPanel: React.FC<BillUploadPanelProps> = ({ booking, onUploadComp
       }
     }
 
-    if (['partsCost', 'labourCost', 'gst'].includes(name)) {
+    if (name === 'pickupDropPrice') pickupEditedRef.current = true;
+
+    if (['partsCost', 'labourCost', 'gst', 'pickupDropPrice'].includes(name)) {
       if (value !== '') {
         // Only allow digits (no decimals, no negative signs, no exponent 'e')
         const isOnlyDigits = /^\d+$/.test(value);
         if (!isOnlyDigits) {
-          toast.error(`${name === 'partsCost' ? 'Parts Cost' : name === 'labourCost' ? 'Labour Cost' : 'GST'} must be digits only`);
+          toast.error(`${name === 'partsCost' ? 'Parts Cost' : name === 'labourCost' ? 'Labour Cost' : name === 'gst' ? 'GST' : 'Pickup/Drop Price'} must be digits only`);
           return;
         }
         if (value.length > 6) {
-          toast.error(`${name === 'partsCost' ? 'Parts Cost' : name === 'labourCost' ? 'Labour Cost' : 'GST'} cannot exceed 6 digits`);
+          toast.error(`${name === 'partsCost' ? 'Parts Cost' : name === 'labourCost' ? 'Labour Cost' : name === 'gst' ? 'GST' : 'Pickup/Drop Price'} cannot exceed 6 digits`);
           return;
         }
       }
@@ -264,32 +281,8 @@ const BillUploadPanel: React.FC<BillUploadPanelProps> = ({ booking, onUploadComp
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // Invoice Number validation
-    const invoiceNumStr = formData.invoiceNumber.trim();
-    if (!invoiceNumStr) {
-      toast.error('Invoice Number is required');
-      return;
-    }
-    if (!/^[a-zA-Z0-9]+$/.test(invoiceNumStr)) {
-      toast.error('Invoice Number must contain only letters and digits (no special characters)');
-      return;
-    }
-    if (invoiceNumStr.length > 20) {
-      toast.error('Invoice Number cannot exceed 20 characters');
-      return;
-    }
-
-    // Invoice Date validation
-    if (!isValidDate(formData.invoiceDate)) {
-      toast.error('Please enter a valid invoice date');
-      return;
-    }
-    const invoiceDateObj = new Date(formData.invoiceDate);
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    if (invoiceDateObj > today) {
-      toast.error('Invoice date cannot be a future date');
+    if (isPaid) {
+      toast.error('Payment received. The bill can no longer be changed.');
       return;
     }
 
@@ -341,7 +334,9 @@ const BillUploadPanel: React.FC<BillUploadPanelProps> = ({ booking, onUploadComp
       return;
     }
 
-    if (!file && !isUploaded) {
+    // An invoice already on the booking counts — editing amounts must not
+    // force a re-upload (Edit Bill Details resets isUploaded).
+    if (!file && !booking.billing?.fileUrl) {
       toast.error('Please upload a bill image or PDF');
       return;
     }
@@ -363,7 +358,7 @@ const BillUploadPanel: React.FC<BillUploadPanelProps> = ({ booking, onUploadComp
                 labourCost: parseFloat(formData.labourCost.toString()) || 0,
                 gst: parseFloat(formData.gst.toString()) || 0,
                 pickupDropPrice: parseFloat(formData.pickupDropPrice.toString()) || 0,
-                total: parseFloat(formData.totalAmount.toString()) || 0,
+                total: computedTotal,
                 fileUrl: fileUrl
             }
         };
@@ -391,7 +386,11 @@ const BillUploadPanel: React.FC<BillUploadPanelProps> = ({ booking, onUploadComp
 
         setIsUploaded(true);
         onUploadComplete();
-        redirectAfterCountdown(navigate, '/merchant/dashboard', 'Bill uploaded and service marked as completed');
+        redirectAfterCountdown(
+          navigate,
+          '/merchant/dashboard',
+          serviceCompleted ? 'Bill updated' : 'Bill uploaded and service marked as completed'
+        );
     } catch (error) {
         console.error(error);
         toast.error('Failed to save bill details');
@@ -417,14 +416,18 @@ const BillUploadPanel: React.FC<BillUploadPanelProps> = ({ booking, onUploadComp
                 View Uploaded Document
             </a>
         )}
-        <p className="text-green-600 mb-4">Invoice #{formData.invoiceNumber}</p>
-        <p className="text-sm text-green-700">Total: ₹{formData.totalAmount}</p>
-        <button 
+        {formData.invoiceNumber && <p className="text-green-600 mb-4">Invoice #{formData.invoiceNumber}</p>}
+        <p className="text-sm text-green-700">Total: ₹{merchantTotal}</p>
+        {isPaid ? (
+          <p className="text-sm text-green-700">Payment received. The bill can no longer be changed.</p>
+        ) : (
+          <button
             onClick={() => setIsUploaded(false)} // Allow edit
             className="text-sm text-primary underline"
-        >
+          >
             Edit Bill Details
-        </button>
+          </button>
+        )}
       </div>
     );
   }
@@ -438,37 +441,6 @@ const BillUploadPanel: React.FC<BillUploadPanelProps> = ({ booking, onUploadComp
       
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Invoice Number</label>
-            <input
-              type="text"
-              name="invoiceNumber"
-              value={formData.invoiceNumber}
-              onChange={handleInputChange}
-              required
-              className="w-full p-2 border border-input rounded-lg bg-background"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Invoice Date</label>
-            <input
-              type="date"
-              name="invoiceDate"
-              value={formData.invoiceDate}
-              onChange={handleInputChange}
-              onBlur={(e) => {
-                const val = e.target.value;
-                if (val && !isValidDate(val)) {
-                  toast.error('Please enter a valid invoice date');
-                }
-              }}
-              required
-              maxLength={10}
-              min="1900-01-01"
-              max={new Date().toISOString().split('T')[0]}
-              className="w-full p-2 border border-input rounded-lg bg-background"
-            />
-          </div>
           <div className="space-y-2">
             <label className="text-sm font-medium">Parts Cost</label>
             <input
@@ -506,26 +478,11 @@ const BillUploadPanel: React.FC<BillUploadPanelProps> = ({ booking, onUploadComp
             />
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium">Pickup/Drop Price</label>
-            <input
-              type="number"
-              name="pickupDropPrice"
-              value={pickupDropLoading ? '' : formData.pickupDropPrice}
-              readOnly
-              disabled
-              placeholder={pickupDropLoading ? 'Loading...' : '0'}
-              className="w-full p-2 border border-input rounded-lg bg-muted text-muted-foreground cursor-not-allowed"
-            />
-            <p className="text-xs text-muted-foreground">
-              Auto-filled from vehicle brand &amp; model (not editable)
-            </p>
-          </div>
-          <div className="space-y-2">
             <label className="text-sm font-medium">Total Amount</label>
             <input
               type="number"
               name="totalAmount"
-              value={formData.totalAmount}
+              value={merchantTotal}
               readOnly
               className="w-full p-2 border border-input rounded-lg bg-muted text-muted-foreground"
             />

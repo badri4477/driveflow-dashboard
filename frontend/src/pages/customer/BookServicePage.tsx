@@ -1947,18 +1947,35 @@ const BookServicePage: React.FC = () => {
                       );
                     })}
 
-                    {isGeneralService && pickupDropPrice > 0 && (
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
-                          <MapPin className="w-6 h-6 text-primary" />
+                    {isGeneralService ? (
+                      // General service is paid after the service: show only an
+                      // estimate. The final bill (parts, labour, GST, pickup & drop)
+                      // comes from the service center after the service.
+                      <>
+                        {pickupDropPrice > 0 && (
+                          <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                              <MapPin className="w-6 h-6 text-primary" />
+                            </div>
+                            <div className="flex-1">
+                              <p className="font-semibold text-foreground">Pickup &amp; Drop Charges</p>
+                              <p className="text-sm text-muted-foreground">Service Location Handling</p>
+                            </div>
+                            <p className="text-lg font-bold text-primary tabular-nums">₹{pickupDropPrice}</p>
+                          </div>
+                        )}
+                        <div className="pt-2 border-t border-border">
+                          <div className="flex justify-between items-center">
+                            <span className="font-semibold text-foreground">Estimated price</span>
+                            <span className="text-xl font-bold text-primary tabular-nums">₹{totalPrice}</span>
+                          </div>
+                          <p className="text-xs sm:text-sm text-muted-foreground pt-2 font-medium">
+                            These are estimated prices, not a charge. You pay the final bill (parts, labour, GST, pickup &amp; drop) after the service is completed.
+                          </p>
                         </div>
-                        <div className="flex-1">
-                          <p className="font-semibold text-foreground">Pickup & Drop Charges</p>
-                          <p className="text-sm text-muted-foreground">Service Location Handling</p>
-                        </div>
-                        <p className="text-lg font-bold text-primary">₹{pickupDropPrice}</p>
-                      </div>
-                    )}
+                      </>
+                    ) : (
+                      <>
 
                     <div className="flex justify-between items-center pt-2">
                         <span className="font-semibold text-muted-foreground">Subtotal</span>
@@ -1976,10 +1993,7 @@ const BookServicePage: React.FC = () => {
                           ₹{requiresPrepaidCheckout ? checkoutPreview.total : totalPrice}
                         </span>
                     </div>
-                    {isGeneralService && (
-                      <p className="text-xs sm:text-sm text-muted-foreground pt-2 font-medium">
-                        Displayed prices are indicative only. The final amount will be as per the generated invoice.
-                      </p>
+                      </>
                     )}
                   </div>
 

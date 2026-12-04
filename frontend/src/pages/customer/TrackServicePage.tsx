@@ -30,7 +30,7 @@ import { PICKUP_FLOW_ORDER, CAR_WASH_FLOW_ORDER, NO_PICKUP_FLOW_ORDER, BATTERY_T
 import { toast } from 'sonner';
 import { useAuthStore } from '@/store/authStore';
 import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline } from 'react-leaflet';
-import { AlertTriangle, Check, X, Clock } from 'lucide-react';
+import { AlertTriangle, Check, X, Clock, FileText } from 'lucide-react';
 import ChatWidget from '@/components/ChatWidget';
 import { forceHideChatUntilGeneralServiceStarted, forceHideChatWhenServiceCompleted, canCustomerSeeDeliveryOtp } from '@/lib/bookingGeneralServiceChat';
 
@@ -199,7 +199,9 @@ const TrackServicePage: React.FC = () => {
       return cat.includes('essentials');
     });
 
-  const isGeneralService = Array.isArray(order?.services) && 
+  // Until the service center uploads the bill, amounts are estimates.
+  const isBilled = !!(order?.billing?.invoiceNumber || order?.billing?.fileUrl);
+  const isGeneralService = Array.isArray(order?.services) &&
     order.services.some(service => {
       if (typeof (service as any) !== 'object') return false;
       const cat = (service as any).category;
@@ -1311,7 +1313,44 @@ const TrackServicePage: React.FC = () => {
             </div>
           )}
 
-          <div className="">
+          {isGeneralService && !isBilled && (() => {
+            const serviceList = (Array.isArray(order.services)
+              ? order.services.filter((s): s is Service => typeof s === 'object' && s !== null)
+              : []) as Service[];
+            const serviceEstimate = Number(
+              getBaseServiceOverride(order) ??
+                (serviceList.length > 0
+                  ? sumBookingServicesSubtotal(serviceList, vehicleRef, order.selectedBrands, order.serviceQuantities)
+                  : 0)
+            ) || 0;
+            const approvedParts = (order.parts || []).reduce(
+              (sum, p) => sum + (Number(p.price) || 0) * (Number(p.quantity) || 1),
+              0
+            );
+            const pickupEstimate = Number(order.billing?.pickupDropPrice || order.pickupDropPrice) || 0;
+            return (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-card rounded-2xl border border-border p-4 sm:p-6 mb-6"
+              >
+                <h2 className="text-base sm:text-lg font-semibold text-foreground mb-1">Price Estimate</h2>
+                <p className="text-sm text-muted-foreground mb-4">
+                  A guide to what your service may cost. It is not a charge — you pay the final bill shown in Payment Details.
+                </p>
+                <div className="space-y-2">
+                  <div className="flex justify-between font-semibold text-foreground">
+                    <span>Estimated total</span>
+                    <span className="tabular-nums">₹{serviceEstimate + approvedParts + pickupEstimate}</span>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })()}
+
+          {/* General service: Payment Details appear only after the service is
+              completed (bill uploaded); until then only the Price Estimate shows. */}
+          <div className={isGeneralService && !isBilled ? 'hidden' : ''}>
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -1336,7 +1375,14 @@ const TrackServicePage: React.FC = () => {
                     <span className="text-base font-semibold text-foreground tabular-nums">{order.billing?.invoiceNumber}</span>
                   </div>
                 )}
-                {(order.billing && (order.billing.total > 0 || order.billing.invoiceNumber || order.billing.fileUrl)) || (order.pickupDropPrice && order.pickupDropPrice > 0) ? (
+                {isGeneralService && !isBilled ? (
+                  // Nothing to pay yet: the bill (parts, labour, GST, pickup &
+                  // drop) appears here once the service center uploads it.
+                  // The price estimate is shown in its own card above.
+                  <p className="text-sm text-muted-foreground">
+                    Your bill will appear here once the service is completed and the service center uploads the invoice.
+                  </p>
+                ) : (order.billing && (order.billing.total > 0 || order.billing.invoiceNumber || order.billing.fileUrl)) || (order.pickupDropPrice && order.pickupDropPrice > 0) ? (
                   <>
                     {(() => {
                       const serviceList = (Array.isArray(order.services)
@@ -1354,8 +1400,10 @@ const TrackServicePage: React.FC = () => {
                       const pickup = order.billing?.pickupDropPrice || order.pickupDropPrice || 0;
                       const discount = order.discountAmount || 0;
                       
-                      let baseAmount = getBaseServiceOverride(order) ?? servicesTotal;
-                      if (baseAmount === 0 && getBaseServiceOverride(order) === null) {
+                      // General service: the base price was only the estimate —
+                      // the billed total is parts + labour + pickup/drop + GST.
+                      let baseAmount = isGeneralService ? 0 : (getBaseServiceOverride(order) ?? servicesTotal);
+                      if (!isGeneralService && baseAmount === 0 && getBaseServiceOverride(order) === null) {
                         // Fallback logic
                         const rawTotal = order.totalAmount || 0;
                         baseAmount = Math.max(0, rawTotal - parts - labour - gst - pickup);
@@ -1363,10 +1411,12 @@ const TrackServicePage: React.FC = () => {
 
                       return (
                         <>
-                          <div className="flex justify-between text-sm text-muted-foreground">
-                            <span>Base Service Amount</span>
-                            <span>₹{baseAmount}</span>
-                          </div>
+                          {!isGeneralService && (
+                            <div className="flex justify-between text-sm text-muted-foreground">
+                              <span>Base Service Amount</span>
+                              <span>₹{baseAmount}</span>
+                            </div>
+                          )}
                           {parts > 0 && (
                             <div className="flex justify-between text-sm text-muted-foreground">
                               <span>Parts Total</span>
@@ -1405,7 +1455,9 @@ const TrackServicePage: React.FC = () => {
                             );
                           })()}
                           <div className="flex justify-between font-bold text-foreground text-lg pt-2 border-t border-border mt-2">
-                            <span>Total Billed Amount</span>
+                            <span>
+                              {isBilled ? 'Total Billed Amount' : 'Total Amount'}
+                            </span>
                             <div className="text-right">
                               <span className="text-primary">₹{order.finalAmount || order.billing?.total || order.totalAmount}</span>
                               {discount > 0 && (
@@ -1415,6 +1467,16 @@ const TrackServicePage: React.FC = () => {
                               )}
                             </div>
                           </div>
+                          {order.billing?.fileUrl && (
+                            <button
+                              type="button"
+                              onClick={handleDownloadMerchantInvoice}
+                              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            >
+                              <FileText className="w-4 h-4" aria-hidden />
+                              View / download invoice{order.billing?.invoiceNumber ? ` #${order.billing.invoiceNumber}` : ''}
+                            </button>
+                          )}
                         </>
                       );
                     })()}
@@ -1432,7 +1494,7 @@ const TrackServicePage: React.FC = () => {
                       return (
                         <div className="flex justify-between text-sm text-muted-foreground">
                           <span>
-                            {isGeneralService ? 'Base Service Amount' : 'Subtotal'}
+                            {isGeneralService ? 'Estimated Service Price' : 'Subtotal'}
                             {isGeneralService && getBaseServiceOverride(order) === null && (
                               <span className="block text-xs">Estimated price — final amount may change after inspection</span>
                             )}
@@ -1496,19 +1558,10 @@ const TrackServicePage: React.FC = () => {
               </div>
 
               <div className="space-y-3">
-                {order.billing?.fileUrl && (isCarWashService || isBatteryOrTire || order.paymentStatus === 'paid') && (
-                  <div className="flex justify-end">
-                    <button
-                      onClick={handleDownloadMerchantInvoice}
-                      className="py-3 px-5 bg-green-600 text-white rounded-xl font-semibold hover:bg-green-700 transition-colors inline-flex items-center justify-center gap-2"
-                    >
-                      <Download className="w-5 h-5" />
-                      Download Merchant Invoice
-                    </button>
-                  </div>
-                )}
-
-                {order.paymentStatus === 'paid' && canDownloadGeneratedInvoice && (
+                {/* One invoice button only: the 'View / download invoice' button in the
+                    bill above already opens the merchant's invoice. These both opened the
+                    same file, so show one only when that button isn't there. */}
+                {!order.billing?.fileUrl && order.paymentStatus === 'paid' && canDownloadGeneratedInvoice && (
                   <div className="flex justify-end">
                     <button
                       onClick={handleDownloadMerchantInvoice}
@@ -1519,8 +1572,6 @@ const TrackServicePage: React.FC = () => {
                     </button>
                   </div>
                 )}
-                
-
 
                 {order.paymentStatus !== 'paid' && (
                   <div className="space-y-2">

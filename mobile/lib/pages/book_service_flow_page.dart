@@ -4291,7 +4291,10 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
                   ),
                 );
               }),
-              if (isGeneralService)
+              // General service is paid after the service: only an estimate
+              // here. The final bill (parts, labour, GST, pickup & drop) comes
+              // from the service center — parity with web BookServicePage.
+              if (isGeneralService) ...[
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Row(
@@ -4318,79 +4321,113 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
                     ],
                   ),
                 ),
-              const Divider(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Subtotal',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  Text(
-                    '₹${formatInrAmount(checkoutTotals.subtotal)}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                ],
-              ),
-              if (_appliedCoupon != null) ...[
-                const SizedBox(height: 8),
+                const Divider(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Discount',
+                      'Estimated price',
                       style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                        color: Colors.green,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
                       ),
                     ),
                     Text(
-                      '-₹${formatInrAmount(checkoutTotals.discountAmount)}',
+                      '₹${formatInrAmount(total)}',
+                      style: const TextStyle(
+                        color: AppStyles.primaryBlue,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 22,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'These are estimated prices, not a charge. You pay the final bill (parts, labour, GST, pickup & drop) after the service is completed.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ] else ...[
+                const Divider(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Subtotal',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    Text(
+                      '₹${formatInrAmount(checkoutTotals.subtotal)}',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: Colors.green,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+                if (_appliedCoupon != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Discount',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w500,
+                          color: Colors.green,
+                        ),
+                      ),
+                      Text(
+                        '-₹${formatInrAmount(checkoutTotals.discountAmount)}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (requiresCheckoutGst) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Tax (GST 18%)',
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      Text(
+                        '₹${formatInrAmount(checkoutTotals.tax)}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ],
+                const Divider(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Total payable',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
+                    Text(
+                      '₹${formatInrAmount(requiresCheckoutGst ? checkoutTotals.total : total - checkoutTotals.discountAmount)}',
+                      style: const TextStyle(
+                        color: AppStyles.primaryBlue,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 22,
                       ),
                     ),
                   ],
                 ),
               ],
-              if (requiresCheckoutGst) ...[
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Tax (GST 18%)',
-                      style: TextStyle(fontWeight: FontWeight.w500),
-                    ),
-                    Text(
-                      '₹${formatInrAmount(checkoutTotals.tax)}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-              ],
-              const Divider(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Total payable',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-                  ),
-                  Text(
-                    '₹${formatInrAmount(requiresCheckoutGst ? checkoutTotals.total : total - checkoutTotals.discountAmount)}',
-                    style: const TextStyle(
-                      color: AppStyles.primaryBlue,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 22,
-                    ),
-                  ),
-                ],
-              ),
             ],
           ),
         ),
