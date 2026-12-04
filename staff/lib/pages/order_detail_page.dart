@@ -17,6 +17,7 @@ import '../widgets/states/status_feedback.dart';
 import '../widgets/states/skeleton.dart';
 import '../widgets/states/state_view.dart';
 import '../widgets/states/countdown_redirect_dialog.dart';
+import '../widgets/image_viewer.dart';
 
 class StaffOrderDetailPage extends StatefulWidget {
   const StaffOrderDetailPage({super.key});
@@ -279,7 +280,8 @@ class _StaffOrderDetailPageState extends State<StaffOrderDetailPage> {
         await showCountdownRedirect(
           context,
           title: 'Order Completed',
-          message: 'Delivery confirmed. The order has been marked as completed.',
+          message:
+              'Delivery confirmed. The order has been marked as completed.',
           route: '/home',
         );
         return;
@@ -494,7 +496,9 @@ class _StaffOrderDetailPageState extends State<StaffOrderDetailPage> {
   bool _canUploadPhotosForBooking(BookingDetail booking) {
     // Photos are locked once the order is delivered/completed (web parity).
     final status = _normalizeStatus(booking.status);
-    if (status == 'DELIVERED' || status == 'COMPLETED' || status == 'CANCELLED') {
+    if (status == 'DELIVERED' ||
+        status == 'COMPLETED' ||
+        status == 'CANCELLED') {
       return false;
     }
     if (booking.carWash?.isCarWashService == true ||
@@ -950,6 +954,7 @@ class _StaffOrderDetailPageState extends State<StaffOrderDetailPage> {
                 _buildWorkflowCard(booking)
               else
                 _buildOrderDetailsCard(booking),
+              _buildPhotosCard(booking),
               const SizedBox(height: 16),
               _buildSheetSecondaryActions(booking),
             ],
@@ -998,6 +1003,7 @@ class _StaffOrderDetailPageState extends State<StaffOrderDetailPage> {
             _buildWorkflowCard(booking)
           else
             _buildOrderDetailsCard(booking),
+          _buildPhotosCard(booking),
           const SizedBox(height: 16),
           _buildSheetSecondaryActions(booking),
         ],
@@ -1091,6 +1097,133 @@ class _StaffOrderDetailPageState extends State<StaffOrderDetailPage> {
       shouldShowUpload = false;
     }
     return shouldShowUpload;
+  }
+
+  /// Photos uploaded for this order (web staff "Photos" tab parity). Tap to zoom.
+  Widget _buildPhotosCard(BookingDetail booking) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isCarWash = booking.carWash?.isCarWashService == true;
+    final isBatteryTire = booking.batteryTire?.isBatteryTireService == true;
+    final sections = <(String, List<String>, List<String>?)>[
+      if (isCarWash) ...[
+        (
+          'Before Wash Photos',
+          booking.carWash?.beforeWashPhotos ?? const [],
+          null,
+        ),
+        (
+          'After Wash Photos',
+          booking.carWash?.afterWashPhotos ?? const [],
+          null,
+        ),
+      ] else ...[
+        (
+          isBatteryTire
+              ? 'Before Installation Photos'
+              : 'Pre-Pickup Vehicle Photos',
+          booking.prePickupPhotos,
+          isBatteryTire ? null : const ['Front', 'Back', 'Left', 'Right'],
+        ),
+        (
+          'After Service Photos',
+          booking.serviceExecution?.afterPhotos ?? const [],
+          null,
+        ),
+      ],
+    ].where((e) => e.$2.isNotEmpty).toList();
+    if (sections.isEmpty) return const SizedBox.shrink();
+
+    final titleColor = isDark ? Colors.white : const Color(0xFF111827);
+    final muted = isDark ? Colors.grey[400]! : const Color(0xFF6B7280);
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.backgroundSecondary : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : const Color(0xFFE5E7EB),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Photos',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: titleColor,
+            ),
+          ),
+          for (final (title, urls, labels) in sections) ...[
+            const SizedBox(height: 14),
+            Text(
+              '$title (${urls.length})',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: muted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            GridView.count(
+              crossAxisCount: 4,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              children: [
+                for (var i = 0; i < urls.length; i++)
+                  ViewableImage(
+                    url: urls[i],
+                    gallery: urls,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.network(
+                            urls[i],
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              color: Colors.grey.withValues(alpha: 0.2),
+                              child: const Icon(Icons.broken_image_outlined),
+                            ),
+                          ),
+                          if (labels != null && i < labels.length)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              child: Container(
+                                color: Colors.black54,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  labels[i],
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _buildSheetSecondaryActions(BookingDetail booking) {
