@@ -278,7 +278,11 @@ export const getAllPayments = async (req, res) => {
         }
       }
     ]);
-    res.json({ success: true, data: [...awaiting, ...payments], pagination: { page: Number(page), limit: Number(limit), total, pages: Math.ceil(total / Number(limit)) }, stats: stats[0] || {} });
+    // Newest first across both sources, so a fresh online payment isn't
+    // buried under the booking-derived rows.
+    const rowTime = (r) => new Date(r.createdAt || 0).getTime();
+    const data = [...awaiting, ...payments].sort((a, b) => rowTime(b) - rowTime(a));
+    res.json({ success: true, data, pagination: { page: Number(page), limit: Number(limit), total, pages: Math.ceil(total / Number(limit)) }, stats: stats[0] || {} });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message || 'Failed to fetch payments' });
   }
