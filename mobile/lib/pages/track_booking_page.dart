@@ -114,6 +114,11 @@ Booking _mergeTrackBookingCarWashPhotos(Booking? previous, Booking incoming) {
     statusHistory: incoming.statusHistory,
     billing: incoming.billing,
     pickupDropPrice: incoming.pickupDropPrice,
+    // Were missing: a merchant's base-amount change, newly approved parts and
+    // an admin price override only showed after reopening the page.
+    baseServiceAmountOverride: incoming.baseServiceAmountOverride,
+    approvedPartsTotal: incoming.approvedPartsTotal,
+    totalPriceOverrideAmount: incoming.totalPriceOverrideAmount,
   );
 }
 
