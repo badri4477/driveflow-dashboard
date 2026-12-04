@@ -113,7 +113,15 @@ const LocationPicker: React.FC<LocationPickerProps> = ({ value, onChange, classN
 
     const onLocationSuccess = async (position: GeolocationPosition) => {
       toast.dismiss(loadingToast);
-      const { latitude, longitude } = position.coords;
+      const { latitude, longitude, accuracy } = position.coords;
+      // Laptops/Wi-Fi often return a rough fix (hundreds of metres). Tell the
+      // customer so they drag the pin to the exact pickup spot.
+      if (Number.isFinite(accuracy) && accuracy > 100) {
+        toast.warning(`Location is approximate (±${Math.round(accuracy)} m)`, {
+          description: 'Drag the pin to your exact pickup spot.',
+          duration: 6000,
+        });
+      }
       const newPos: [number, number] = [latitude, longitude];
       setPosition(newPos);
       setZoom(18); // Zoom in on detection
@@ -141,22 +149,15 @@ const LocationPicker: React.FC<LocationPickerProps> = ({ value, onChange, classN
         },
         {
           enableHighAccuracy: highAccuracy,
-          timeout: highAccuracy ? 5000 : 10000,
-          maximumAge: highAccuracy ? 30000 : 60000
+          timeout: 10000,
+          maximumAge: highAccuracy ? 0 : 60000
         }
       );
     };
 
-    // Fast-track: try to get a recently cached location first (within 5 mins)
-    navigator.geolocation.getCurrentPosition(
-      onLocationSuccess,
-      () => requestLocation(true), // If no cache, start the high-accuracy process
-      {
-        enableHighAccuracy: false,
-        timeout: 1000, // Wait only 1s for cached/quick location
-        maximumAge: 300000 // Accept location up to 5 mins old
-      }
-    );
+    // Precise GPS first (no stale/coarse cached fix — that put pickup pins
+    // hundreds of metres off); falls back to network location on timeout.
+    requestLocation(true);
   }, [fetchAddress, isLocating]);
 
   const handleDragEnd = async () => {
