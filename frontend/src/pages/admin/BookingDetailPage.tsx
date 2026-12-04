@@ -318,22 +318,8 @@ const BookingDetailPage: React.FC = () => {
     socketService.on('liveLocation', (data: { userId: string; lat: number; lng: number; timestamp?: string; updatedAt?: string; isOnline?: boolean }) => {
       const timestamp = data.timestamp || data.updatedAt;
       
-      // Update merchant locations
-      setMerchants(prev => prev.map(m => {
-        if (m._id === data.userId) {
-          return {
-            ...m,
-            isOnline: data.isOnline !== undefined ? data.isOnline : true,
-            location: {
-              ...m.location,
-              lat: data.lat,
-              lng: data.lng,
-              updatedAt: timestamp
-            }
-          };
-        }
-        return m;
-      }));
+      // Merchants are not moved by live GPS: their distance always uses the
+      // shop location saved in their profile.
 
       // Update driver locations
       setDrivers(prev => prev.map(d => {

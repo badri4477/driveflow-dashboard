@@ -147,6 +147,10 @@ export const updateUserLocation = async (req, res) => {
     }
 
     const user = await User.findById(req.user._id);
+    // Live GPS is saved for staff only (merchant = saved shop location).
+    if (user && user.role !== 'staff') {
+      return res.json({ ignored: true, reason: 'Live location is only tracked for staff' });
+    }
     if (user) {
       const isLatValid = typeof lat === 'number' && !isNaN(lat);
       const isLngValid = typeof lng === 'number' && !isNaN(lng);

@@ -251,6 +251,10 @@ export const initSocket = (server) => {
     socket.on('location', async (data) => {
       // Only authenticated users can send location updates
       if (!socket.user) return;
+      // Live GPS is for staff only. Merchants keep their saved shop location
+      // and customers their saved address — a laptop opening an order must
+      // not overwrite them with a rough Wi-Fi position.
+      if (socket.user.role !== 'staff') return;
 
       const userId = String(socket.user._id);
       const now = Date.now();

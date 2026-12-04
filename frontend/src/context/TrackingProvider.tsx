@@ -377,7 +377,9 @@ export const TrackingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (activeBookingId) {
       localStorage.setItem('activeBookingId', activeBookingId);
       getSocket().then(s => s.connect());
-      if (activeBookingId !== prevActiveBookingId.current) {
+      // Only staff share live GPS; merchants/customers opening an order must
+      // not start tracking (it overwrote the merchant's saved shop location).
+      if (activeBookingId !== prevActiveBookingId.current && user?.role === 'staff') {
         setIsTracking(true);
         localStorage.setItem('isTracking', 'true');
       }
@@ -385,7 +387,7 @@ export const TrackingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       localStorage.removeItem('activeBookingId');
     }
     prevActiveBookingId.current = activeBookingId;
-  }, [activeBookingId]);
+  }, [activeBookingId, user?.role]);
 
   useEffect(() => {
     if (!activeBookingId) return;
