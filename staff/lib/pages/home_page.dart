@@ -453,6 +453,114 @@ class _StaffHomePageState extends State<StaffHomePage> {
     super.dispose();
   }
 
+  bool _togglingOnline = false;
+
+  /// Go Online / Offline. Online = live GPS sent every minute, so admin sees
+  /// the driver's real position and online status when assigning jobs.
+  Future<void> _setOnline(bool value) async {
+    if (_togglingOnline) return;
+    setState(() => _togglingOnline = true);
+    try {
+      if (value) {
+        await _trackingService.start();
+        if (!_trackingService.isTracking) {
+          StatusFeedback.auto('Allow location access to go online');
+        } else {
+          StatusFeedback.auto('You are online');
+        }
+      } else {
+        await _trackingService.stop();
+        StatusFeedback.auto('You are offline');
+      }
+    } finally {
+      if (mounted) setState(() => _togglingOnline = false);
+    }
+  }
+
+  Widget _buildOnlineSwitch(bool isDark) {
+    final online = _trackingService.isTracking;
+    const green = Color(0xFF16A34A);
+    final muted = isDark ? Colors.grey[400]! : const Color(0xFF6B7280);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : const Color(0xFFF3F4F6),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.navigation_outlined,
+                size: 18,
+                color: Color(0xFF3B82F6),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Live Status',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : const Color(0xFF111827),
+                  ),
+                ),
+              ),
+              Semantics(
+                label: online
+                    ? 'Online. Turn off to go offline'
+                    : 'Offline. Turn on to go online',
+                child: Switch.adaptive(
+                  value: online,
+                  activeTrackColor: green,
+                  onChanged: _togglingOnline ? null : _setOnline,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: online
+                  ? green.withValues(alpha: isDark ? 0.18 : 0.08)
+                  : (isDark
+                        ? Colors.white.withValues(alpha: 0.04)
+                        : Colors.white),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: online ? green : Colors.grey,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  online ? 'Online & Tracking' : 'Offline',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: online ? green : muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _updateActiveBookingId() {
     if (_trackingService.isTracking) return;
     String? id;
@@ -500,6 +608,9 @@ class _StaffHomePageState extends State<StaffHomePage> {
         if (closeDrawer) Navigator.of(context).pop();
         _logout();
       },
+      liveStatus: _buildOnlineSwitch(
+        Theme.of(context).brightness == Brightness.dark,
+      ),
     );
   }
 

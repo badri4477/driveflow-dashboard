@@ -13,6 +13,9 @@ class StaffSideNav extends StatelessWidget {
   final VoidCallback onLogout;
   final int unreadCount;
 
+  /// "Live Status" online switch card, shown above Log out (web parity).
+  final Widget? liveStatus;
+
   const StaffSideNav({
     super.key,
     required this.selectedTab,
@@ -20,6 +23,7 @@ class StaffSideNav extends StatelessWidget {
     required this.onNotifications,
     required this.onLogout,
     this.unreadCount = 0,
+    this.liveStatus,
   });
 
   Future<void> _openUrl(String url) async {
@@ -97,6 +101,11 @@ class StaffSideNav extends StatelessWidget {
             ],
           ),
         ),
+        if (liveStatus != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: liveStatus,
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
           child: _StaffDrawerTile(

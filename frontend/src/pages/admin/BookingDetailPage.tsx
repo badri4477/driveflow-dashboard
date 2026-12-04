@@ -463,6 +463,19 @@ const BookingDetailPage: React.FC = () => {
     return styles[status] || 'bg-blue-100 text-blue-800';
   };
 
+  // How old a staff member's last GPS fix is, e.g. ' · 5 min ago', so admin
+  // can tell a live position from a stale one when assigning.
+  const locationAge = (updatedAt?: string | Date) => {
+    if (!updatedAt) return '';
+    const mins = Math.max(0, Math.round((Date.now() - new Date(updatedAt).getTime()) / 60000));
+    if (!Number.isFinite(mins)) return '';
+    if (mins < 1) return ' · just now';
+    if (mins < 60) return ` · ${mins} min ago`;
+    const hours = Math.round(mins / 60);
+    if (hours < 24) return ` · ${hours}h ago`;
+    return ` · ${Math.round(hours / 24)}d ago`;
+  };
+
   const truncateOptionLabel = (label: string, max = 72) =>
     label.length > max ? `${label.slice(0, max - 1)}…` : label;
 
@@ -1377,6 +1390,7 @@ const BookingDetailPage: React.FC = () => {
                                   label += ` - ${dist.toFixed(1)} km`;
                                }
                             } catch (e) { /* ignore */ }
+                            label += locationAge(s.location?.updatedAt);
                          } else if (s.isOnline) {
                             label += " - Location unknown";
                          }
@@ -1467,6 +1481,7 @@ const BookingDetailPage: React.FC = () => {
                                   label += ` - ${dist.toFixed(1)} km`;
                                }
                             } catch (e) { /* ignore */ }
+                            label += locationAge(d.location?.updatedAt);
                          } else if (d.isOnline) {
                             label += " - Location unknown";
                          }
@@ -1554,6 +1569,7 @@ const BookingDetailPage: React.FC = () => {
                                   label += ` - ${dist.toFixed(1)} km`;
                                }
                             } catch (e) { /* ignore */ }
+                            label += locationAge(d.location?.updatedAt);
                          }
                          return <option key={d._id} value={d._id}>{truncateOptionLabel(label)}</option>;
                        })}
