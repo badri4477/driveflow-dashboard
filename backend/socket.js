@@ -524,7 +524,11 @@ export const initSocket = (server) => {
   return io;
 };
 
-export const emitChatMessage = (bookingId, message) => {
+// options.notify=false: deliver/update the message in chat only — no
+// 'notification' event and no push (used for status edits of an existing
+// message, and when the caller sends its own dedicated push).
+export const emitChatMessage = (bookingId, message, options = {}) => {
+  const notify = options.notify !== false;
   if (!io) return;
   
   // Ensure we have a plain object with string IDs
@@ -537,21 +541,15 @@ export const emitChatMessage = (bookingId, message) => {
 
   const roomBase = `booking_${bookingId.toString()}`;
 
-  // Ensure admins always get messages for monitoring
-  io.to('admin').emit('receiveMessage', msgObj);
+  // ONE emit to all target rooms: socket.io delivers once per socket even if
+  // it is in several of these rooms. (Separate emits per room sent the same
+  // message twice to anyone in both the booking room and a role room.)
+  const rooms = !msgObj.recipientRole || msgObj.recipientRole === 'all'
+    ? ['admin', roomBase, 'merchant', 'staff']
+    : ['admin', `${roomBase}_${msgObj.recipientRole}`, msgObj.recipientRole];
+  io.to(rooms).emit('receiveMessage', msgObj);
 
-  if (!msgObj.recipientRole || msgObj.recipientRole === 'all') {
-    io.to(roomBase).emit('receiveMessage', msgObj);
-    // Also notify global rooms for merchants and staff if appropriate
-    io.to('merchant').emit('receiveMessage', msgObj);
-    io.to('staff').emit('receiveMessage', msgObj);
-  } else {
-    // Emit to specific sub-room
-    io.to(`${roomBase}_${msgObj.recipientRole}`).emit('receiveMessage', msgObj);
-    
-    // Also notify global role room
-    io.to(msgObj.recipientRole).emit('receiveMessage', msgObj);
-  }
+  if (!notify) return;
 
   // Send a separate notification event for global sync (so apps can show toasts/alerts)
   const notificationPayload = {

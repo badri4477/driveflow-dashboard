@@ -677,7 +677,8 @@ Thank you for choosing Carzzi 🙌`;
         await greetingMessage.save();
 
         const populatedGreeting = await greetingMessage.populate('sender', '_id name role');
-        emitChatMessage(savedBooking._id, populatedGreeting);
+        // Chat only: the status change already sends its own push.
+        emitChatMessage(savedBooking._id, populatedGreeting, { notify: false });
       }
 
       const existingStatusMessage = await Message.findOne({
@@ -707,7 +708,8 @@ Thank you for choosing Carzzi 🙌`;
           await statusMessage.save();
 
           const populatedStatus = await statusMessage.populate('sender', '_id name role');
-          emitChatMessage(savedBooking._id, populatedStatus);
+          // Chat only: the status change already sends its own push.
+          emitChatMessage(savedBooking._id, populatedStatus, { notify: false });
         }
       }
     } catch (msgErr) {
@@ -2285,7 +2287,8 @@ export const updateMessageApprovalStatus = async (req, res) => {
 
     const populatedMessage = await message.populate('sender', '_id name role');
 
-    emitChatMessage(message.bookingId, populatedMessage);
+    // Status edit of an existing card — no new push.
+    emitChatMessage(message.bookingId, populatedMessage, { notify: false });
 
     res.json(populatedMessage);
   } catch (error) {

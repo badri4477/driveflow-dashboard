@@ -158,7 +158,8 @@ export const createApproval = async (req, res) => {
         });
         await chatMessage.save();
         const populatedChatMessage = await chatMessage.populate('sender', '_id name role');
-        emitChatMessage(relatedId, populatedChatMessage);
+        // Chat card only; the dedicated approval push below notifies the customer.
+        emitChatMessage(relatedId, populatedChatMessage, { notify: false });
 
         // Mobile push — merchant approval with part/cost details + tray actions
         const orderNum =
@@ -309,7 +310,8 @@ export const updateApprovalStatus = async (req, res) => {
             }
             await chatMessage.save();
             const populated = await chatMessage.populate('sender', '_id name role');
-            emitChatMessage(approval.relatedId, populated);
+            // Status edit of the existing card — update chat, no new push.
+            emitChatMessage(approval.relatedId, populated, { notify: false });
         }
 
         // Post a new message in the chat box to reflect the outcome and rejection reason
@@ -350,7 +352,7 @@ export const updateApprovalStatus = async (req, res) => {
                     recipientRole: 'all'
                 });
                 await reasonMessage.save();
-                emitChatMessage(approval.relatedId, await reasonMessage.populate('sender', '_id name role'));
+                emitChatMessage(approval.relatedId, await reasonMessage.populate('sender', '_id name role'), { notify: false });
             }
         }
     } catch (err) {
