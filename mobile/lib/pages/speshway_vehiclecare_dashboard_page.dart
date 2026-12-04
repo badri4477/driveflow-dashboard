@@ -1583,8 +1583,13 @@ class _CarzziDashboardState extends State<CarzziDashboard>
 
     return Column(
       children: [
-        SizedBox(
-          height: ongoing.any((b) => b.shouldShowCustomerDeliveryOtp)
+        // Height follows the card on screen (OTP cards are taller) instead of
+        // stretching every card to the tallest one.
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+          height: ongoing[_currentOngoingPage.clamp(0, ongoing.length - 1)]
+                  .shouldShowCustomerDeliveryOtp
               ? 330
               : 255,
           child: PageView.builder(
@@ -1598,7 +1603,10 @@ class _CarzziDashboardState extends State<CarzziDashboard>
             itemBuilder: (context, index) {
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                child: _buildSingleOngoingCard(ongoing[index], isDark),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: _buildSingleOngoingCard(ongoing[index], isDark),
+                ),
               );
             },
           ),
