@@ -524,9 +524,9 @@ export const initSocket = (server) => {
   return io;
 };
 
-// options.notify=false: deliver/update the message in chat only — no
-// 'notification' event and no push (used for status edits of an existing
-// message, and when the caller sends its own dedicated push).
+// options.notify=false: skip the PHONE PUSH only (status edits of an existing
+// message, or when the caller sends its own dedicated push). Socket events,
+// including 'notification', are unchanged so the web app behaves as before.
 export const emitChatMessage = (bookingId, message, options = {}) => {
   const notify = options.notify !== false;
   if (!io) return;
@@ -549,7 +549,6 @@ export const emitChatMessage = (bookingId, message, options = {}) => {
     : ['admin', `${roomBase}_${msgObj.recipientRole}`, msgObj.recipientRole];
   io.to(rooms).emit('receiveMessage', msgObj);
 
-  if (!notify) return;
 
   // Send a separate notification event for global sync (so apps can show toasts/alerts)
   const notificationPayload = {
@@ -575,6 +574,7 @@ export const emitChatMessage = (bookingId, message, options = {}) => {
   // but we can trigger it here if we know who the recipients are.
   // For simplicity, we'll rely on the socket 'notification' event for real-time sync
   // and potentially trigger a push if we have the recipient ID.
+  if (!notify) return;
   (async () => {
     try {
       const booking = await Booking.findById(bookingId).lean();
