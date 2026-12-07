@@ -259,7 +259,7 @@ const MyBookingsPage = () => {
                   >
                     <TableCell>{format(new Date(booking.date), 'PPP')}</TableCell>
                     <TableCell>
-                      {typeof booking.vehicle === 'object' 
+                      {booking.vehicle && typeof booking.vehicle === 'object'
                         ? `${booking.vehicle.make} ${booking.vehicle.model}${booking.vehicle.variant ? ` ${booking.vehicle.variant}` : ''} (${booking.vehicle.licensePlate})`
                         : 'N/A'}
                     </TableCell>
@@ -343,7 +343,7 @@ const MyBookingsPage = () => {
                         {format(new Date(booking.date), 'PPP')}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {typeof booking.vehicle === 'object' 
+                        {booking.vehicle && typeof booking.vehicle === 'object'
                           ? `${booking.vehicle.make} ${booking.vehicle.model}${booking.vehicle.variant ? ` ${booking.vehicle.variant}` : ''} (${booking.vehicle.licensePlate})`
                           : 'N/A'}
                       </p>

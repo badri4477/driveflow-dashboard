@@ -386,7 +386,7 @@ const DashboardPage: React.FC = () => {
 
               {upcomingBooking.vehicle && (
                 <p className="text-sm text-muted-foreground mb-4">
-                  {(upcomingBooking.vehicle as any).make} {(upcomingBooking.vehicle as any).model}
+                  {(upcomingBooking.vehicle as any)?.make} {(upcomingBooking.vehicle as any)?.model}
                   {(upcomingBooking.vehicle as any).variant ? ` ${(upcomingBooking.vehicle as any).variant}` : ''}
                   {' • '}
                   <span className="uppercase font-mono">{(upcomingBooking.vehicle as any).licensePlate}</span>
