@@ -392,16 +392,7 @@ const OrderDetail: React.FC = () => {
                                         <p className="text-sm text-gray-500">{(booking.vehicle as unknown as Vehicle)?.make} {(booking.vehicle as unknown as Vehicle)?.model}</p>
                                     </div>
                                 </div>
-                                <div className="flex items-start gap-3">
-                                    <div className="p-2 bg-purple-50 rounded-lg">
-                                        <UserIcon className="w-5 h-5 text-purple-600" />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-medium text-muted-foreground">Customer</p>
-                                        <p className="font-medium">{(booking.user as unknown as User)?.name || 'Guest User'}</p>
-                                        <p className="text-xs text-muted-foreground italic">Contact hidden (Privacy)</p>
-                                    </div>
-                                </div>
+                                {/* Customer details hidden for merchants (user request). */}
                                 <div className="flex items-start gap-3">
                                     <div className="p-2 bg-orange-50 rounded-lg">
                                         <Wrench className="w-5 h-5 text-orange-600" />

@@ -36,6 +36,10 @@ class MerchantOrderDetailPage extends StatefulWidget {
 
 class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
     with SingleTickerProviderStateMixin {
+  // Hidden in the merchant Overview tab (code kept; flip to restore).
+  static const bool _showOrderStatusCard = false;
+  static const bool _showCustomerDetailsCard = false;
+
   final BookingService _service = BookingService();
   final VehicleService _vehicleService = VehicleService();
   final SocketService _socketService = SocketService();
@@ -1532,7 +1536,9 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
   /// added to the saved bill the customer pays.
   num _merchantTotal() {
     num n(TextEditingController c) => num.tryParse(c.text) ?? 0;
-    return n(_partsCostController) + n(_labourCostController) + n(_gstController);
+    return n(_partsCostController) +
+        n(_labourCostController) +
+        n(_gstController);
   }
 
   /// Same rules as web; returns an error message or null.
@@ -1811,105 +1817,106 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Order Status & Workflow
-          _overviewCard(
-            icon: Icons.show_chart_rounded,
-            title: 'Order Status & Workflow',
-            subtitle: 'Track the progress of this order',
-            trailing: currentIndex >= 0
-                ? _overviewPill(
-                    label: 'Step ${currentIndex + 1}/${flow.length}',
-                  )
-                : null,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: flow.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final isDone = index <= currentIndex;
-                  final isActive = index == currentIndex;
-                  final isLast = index == flow.length - 1;
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 88,
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isDone
-                                    ? accent
-                                    : (isDark
-                                          ? AppColors.backgroundSurface
-                                          : const Color(0xFFF3F4F6)),
-                                border: isActive
-                                    ? Border.all(
-                                        color: accent.withValues(alpha: 0.25),
-                                        width: 4,
-                                      )
-                                    : null,
-                              ),
-                              child: Center(
-                                child: isDone
-                                    ? const Icon(
-                                        Icons.check_rounded,
-                                        size: 20,
-                                        color: Colors.white,
-                                      )
-                                    : Text(
-                                        '${index + 1}',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF9CA3AF),
+          // Order Status & Workflow — hidden for merchants (user request).
+          if (_showOrderStatusCard)
+            _overviewCard(
+              icon: Icons.show_chart_rounded,
+              title: 'Order Status & Workflow',
+              subtitle: 'Track the progress of this order',
+              trailing: currentIndex >= 0
+                  ? _overviewPill(
+                      label: 'Step ${currentIndex + 1}/${flow.length}',
+                    )
+                  : null,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: flow.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final isDone = index <= currentIndex;
+                    final isActive = index == currentIndex;
+                    final isLast = index == flow.length - 1;
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 88,
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isDone
+                                      ? accent
+                                      : (isDark
+                                            ? AppColors.backgroundSurface
+                                            : const Color(0xFFF3F4F6)),
+                                  border: isActive
+                                      ? Border.all(
+                                          color: accent.withValues(alpha: 0.25),
+                                          width: 4,
+                                        )
+                                      : null,
+                                ),
+                                child: Center(
+                                  child: isDone
+                                      ? const Icon(
+                                          Icons.check_rounded,
+                                          size: 20,
+                                          color: Colors.white,
+                                        )
+                                      : Text(
+                                          '${index + 1}',
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF9CA3AF),
+                                          ),
                                         ),
-                                      ),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              BookingDetail.getStatusLabel(
-                                entry.value,
-                                services: booking.services,
+                              const SizedBox(height: 8),
+                              Text(
+                                BookingDetail.getStatusLabel(
+                                  entry.value,
+                                  services: booking.services,
+                                ),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.3,
+                                  fontWeight: isDone
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isDone
+                                      ? (isDark
+                                            ? Colors.white
+                                            : const Color(0xFF111827))
+                                      : const Color(0xFF9CA3AF),
+                                ),
                               ),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.3,
-                                fontWeight: isDone
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: isDone
-                                    ? (isDark
-                                          ? Colors.white
-                                          : const Color(0xFF111827))
-                                    : const Color(0xFF9CA3AF),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!isLast)
-                        Container(
-                          width: 28,
-                          height: 3,
-                          margin: const EdgeInsets.only(top: 18.5),
-                          decoration: BoxDecoration(
-                            color: index < currentIndex ? accent : muted,
-                            borderRadius: BorderRadius.circular(2),
+                            ],
                           ),
                         ),
-                    ],
-                  );
-                }).toList(),
+                        if (!isLast)
+                          Container(
+                            width: 28,
+                            height: 3,
+                            margin: const EdgeInsets.only(top: 18.5),
+                            decoration: BoxDecoration(
+                              color: index < currentIndex ? accent : muted,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                      ],
+                    );
+                  }).toList(),
+                ),
               ),
             ),
-          ),
 
           if (booking.status == 'SERVICE_COMPLETED' &&
               (booking.paymentStatus ?? '').toLowerCase() != 'paid')
@@ -2044,26 +2051,30 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
             ),
           ),
 
-          // Customer Details
-          _overviewCard(
-            icon: Icons.person_rounded,
-            title: 'Customer Details',
-            trailing: (phone != null && phone.isNotEmpty)
-                ? _overviewPill(
-                    label: 'Call',
-                    icon: Icons.call_rounded,
-                    onTap: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-                  )
-                : null,
-            child: Row(
-              children: [
-                Expanded(
-                  child: _overviewField('Name', booking.user?.name ?? 'Guest'),
-                ),
-                Expanded(child: _overviewField('Phone', phone ?? 'N/A')),
-              ],
+          // Customer Details — hidden for merchants (user request).
+          if (_showCustomerDetailsCard)
+            _overviewCard(
+              icon: Icons.person_rounded,
+              title: 'Customer Details',
+              trailing: (phone != null && phone.isNotEmpty)
+                  ? _overviewPill(
+                      label: 'Call',
+                      icon: Icons.call_rounded,
+                      onTap: () => launchUrl(Uri(scheme: 'tel', path: phone)),
+                    )
+                  : null,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _overviewField(
+                      'Name',
+                      booking.user?.name ?? 'Guest',
+                    ),
+                  ),
+                  Expanded(child: _overviewField('Phone', phone ?? 'N/A')),
+                ],
+              ),
             ),
-          ),
 
           // Service Location
           _overviewCard(

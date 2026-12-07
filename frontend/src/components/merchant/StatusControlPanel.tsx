@@ -78,6 +78,12 @@ const StatusControlPanel: React.FC<StatusControlPanelProps> = ({ booking, onUpda
   const nextActionLabel = getStatusLabel(nextStatus, booking.services || []);
   const isWaitingForPayment = booking.status === 'SERVICE_COMPLETED' && booking.paymentStatus !== 'paid';
 
+  // Merchants don't see the order status / workflow steps (user request) —
+  // only the action buttons, and only when one applies.
+  const SHOW_STATUS_WORKFLOW = false;
+  const hasAction = !!nextStatus || booking.status === 'On Hold';
+  if (!SHOW_STATUS_WORKFLOW && !hasAction && !serviceStartedTransition) return null;
+
   return (
     <div className="relative bg-card border border-border rounded-xl p-4 md:p-6 shadow-sm space-y-6">
       {serviceStartedTransition && (
@@ -92,6 +98,7 @@ const StatusControlPanel: React.FC<StatusControlPanelProps> = ({ booking, onUpda
           <p className="text-sm text-muted-foreground">Please wait while we update this order.</p>
         </div>
       )}
+      {SHOW_STATUS_WORKFLOW && (<>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-base md:text-lg font-semibold flex items-center gap-2">
           <Activity className="w-5 h-5 text-primary" />
@@ -136,6 +143,7 @@ const StatusControlPanel: React.FC<StatusControlPanelProps> = ({ booking, onUpda
           className="gap-3 sm:gap-2" 
         />
       </div>
+      </>)}
 
       <div className="flex flex-col sm:flex-row gap-3">
         {nextStatus ? (
