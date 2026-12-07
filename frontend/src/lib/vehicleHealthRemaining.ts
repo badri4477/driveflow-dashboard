@@ -1,3 +1,6 @@
+/** Days that count as 100% health. */
+export const HEALTH_FULL_DAYS = 365;
+
 /** Same calendar day as baseline → 100%; each following calendar day −1% (min 0). */
 export function dailyDecayPercentFromBaseline(baselineAt: string | Date | null | undefined): number {
   if (!baselineAt) return 100;
@@ -13,7 +16,7 @@ export function dailyDecayPercentFromBaseline(baselineAt: string | Date | null |
 
 /**
  * Per-indicator remaining % when the vehicle has no `healthPercentBaselineAt` (legacy).
- * With Fixed KM / Fixed Days: 100% until lastServiceDate, then decays by interval usage.
+ * Fixed Days: % = (Fixed Days − days since last service) / 365 × 100. Fixed KM: % of km left. Lower of the two.
  */
 export function calculateRemainingHealthPercentLegacy(
   indicator:
@@ -37,25 +40,25 @@ export function calculateRemainingHealthPercentLegacy(
     return Math.round(Math.min(100, Math.max(0, indicator.value ?? 0)));
   }
 
-  if (!indicator.lastServiceDate) {
-    return 100;
+  // Days rule: % = remaining days / 365 × 100 (365+ days left = 100%).
+  // Remaining days = Fixed Days − days since the last service.
+  let diffDays = 0;
+  if (indicator.lastServiceDate) {
+    const now = new Date();
+    const lastDate = new Date(indicator.lastServiceDate);
+    const lastDateMidnight = new Date(lastDate.getFullYear(), lastDate.getMonth(), lastDate.getDate());
+    const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    diffDays = Math.floor(Math.abs(nowMidnight.getTime() - lastDateMidnight.getTime()) / (1000 * 60 * 60 * 24));
   }
-
-  const now = new Date();
-  const lastDate = new Date(indicator.lastServiceDate);
-  const lastDateMidnight = new Date(lastDate.getFullYear(), lastDate.getMonth(), lastDate.getDate());
-  const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const diffTime = Math.abs(nowMidnight.getTime() - lastDateMidnight.getTime());
-  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-
-  const lastKm = indicator.lastServiceKm || 0;
-  const diffKm = Math.max(0, currentKm - lastKm);
-
-  const usedFromDays = fixedDays > 0 ? Math.min(100, (diffDays / fixedDays) * 100) : 0;
-  const usedFromKm = fixedKm > 0 ? Math.min(100, (diffKm / fixedKm) * 100) : 0;
-  const usedPercent = Math.max(usedFromDays, usedFromKm);
-
-  return Math.round(Math.max(0, 100 - usedPercent));
+  const percents: number[] = [];
+  if (fixedDays > 0) {
+    percents.push(Math.min(100, (Math.max(0, fixedDays - diffDays) / HEALTH_FULL_DAYS) * 100));
+  }
+  if (fixedKm > 0) {
+    const diffKm = indicator.lastServiceDate ? Math.max(0, currentKm - (indicator.lastServiceKm || 0)) : 0;
+    percents.push(100 - Math.min(100, (diffKm / fixedKm) * 100));
+  }
+  return Math.round(Math.max(0, Math.min(...percents)));
 }
 
 /** Unified display: baseline mode = same % for all indicators (−1%/day); otherwise legacy per row. */

@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+/// Days that count as 100% health (web HEALTH_FULL_DAYS).
+const kHealthFullDays = 365;
+
 /// Health REMAINING (100% = just serviced) — same as web
 /// `frontend/src/components/VehicleHealthIndicators.tsx` +
 /// `frontend/src/lib/vehicleHealthRemaining.ts`:
@@ -30,31 +33,40 @@ int computeVehicleHealthPercent(
     return numOf(indicator['value']).round().clamp(0, 100);
   }
 
+  // Days rule: % = remaining days / 365 × 100 (web parity).
   final lastServiceDateRaw = indicator['lastServiceDate'];
   final parsed = lastServiceDateRaw == null
       ? null
       : DateTime.tryParse(lastServiceDateRaw.toString());
-  if (parsed == null) return 100;
+  var diffDays = 0;
+  if (parsed != null) {
+    final local = parsed.toLocal();
+    final lastDateMidnight = DateTime(local.year, local.month, local.day);
+    final now = DateTime.now();
+    final nowMidnight = DateTime(now.year, now.month, now.day);
+    diffDays = nowMidnight.difference(lastDateMidnight).inDays.abs();
+  }
 
-  final local = parsed.toLocal();
-  final lastDateMidnight = DateTime(local.year, local.month, local.day);
-  final now = DateTime.now();
-  final nowMidnight = DateTime(now.year, now.month, now.day);
-  final diffDays = nowMidnight.difference(lastDateMidnight).inDays.abs();
-
-  final lastKm = numOf(indicator['lastServiceKm']);
-  final currentKm = (vehicleMileage ?? 0).toDouble();
-  final diffKm = math.max(0.0, currentKm - lastKm);
-
-  final usedFromDays = fixedDays > 0
-      ? math.min(100.0, (diffDays / fixedDays) * 100.0)
-      : 0.0;
-  final usedFromKm = fixedKm > 0
-      ? math.min(100.0, (diffKm / fixedKm) * 100.0)
-      : 0.0;
-  final used = math.max(usedFromDays, usedFromKm);
-
-  return math.max(0.0, 100.0 - used).round().clamp(0, 100);
+  final percents = <double>[];
+  if (fixedDays > 0) {
+    percents.add(
+      math.min(
+        100.0,
+        math.max(0.0, fixedDays - diffDays) / kHealthFullDays * 100.0,
+      ),
+    );
+  }
+  if (fixedKm > 0) {
+    final diffKm = parsed == null
+        ? 0.0
+        : math.max(
+            0.0,
+            (vehicleMileage ?? 0).toDouble() -
+                numOf(indicator['lastServiceKm']),
+          );
+    percents.add(100.0 - math.min(100.0, (diffKm / fixedKm) * 100.0));
+  }
+  return percents.reduce(math.min).round().clamp(0, 100);
 }
 
 /// Same calendar day as baseline → 100%; each following calendar day −1%.

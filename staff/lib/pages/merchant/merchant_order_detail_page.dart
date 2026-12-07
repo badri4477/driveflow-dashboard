@@ -1085,26 +1085,32 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
     if (draft.fixedKm <= 0 && draft.fixedDays <= 0) {
       return draft.value.clamp(0, 100).round();
     }
+    // Days rule: % = (Fixed Days − days since last service) / 365 × 100 (web parity).
     final lastDate = DateTime.tryParse('${raw['lastServiceDate'] ?? ''}');
-    if (lastDate == null) return 100;
-
-    final now = DateTime.now();
-    final diffDays = DateTime(now.year, now.month, now.day)
-        .difference(DateTime(lastDate.year, lastDate.month, lastDate.day))
-        .inDays
-        .abs();
-    final lastKm = (raw['lastServiceKm'] as num?) ?? 0;
-    final currentKm = _booking?.vehicleMileage ?? 0;
-    final diffKm = (currentKm - lastKm).clamp(0, double.infinity);
-
-    final usedDays = draft.fixedDays > 0
-        ? (diffDays / draft.fixedDays * 100).clamp(0, 100)
-        : 0;
-    final usedKm = draft.fixedKm > 0
-        ? (diffKm / draft.fixedKm * 100).clamp(0, 100)
-        : 0;
-    final used = usedDays > usedKm ? usedDays : usedKm;
-    return (100 - used).clamp(0, 100).round();
+    var diffDays = 0;
+    if (lastDate != null) {
+      final now = DateTime.now();
+      diffDays = DateTime(now.year, now.month, now.day)
+          .difference(DateTime(lastDate.year, lastDate.month, lastDate.day))
+          .inDays
+          .abs();
+    }
+    final percents = <num>[];
+    if (draft.fixedDays > 0) {
+      percents.add(
+        ((draft.fixedDays - diffDays).clamp(0, double.infinity) / 365 * 100)
+            .clamp(0, 100),
+      );
+    }
+    if (draft.fixedKm > 0) {
+      final lastKm = (raw['lastServiceKm'] as num?) ?? 0;
+      final currentKm = _booking?.vehicleMileage ?? 0;
+      final diffKm = lastDate == null
+          ? 0
+          : (currentKm - lastKm).clamp(0, double.infinity);
+      percents.add(100 - (diffKm / draft.fixedKm * 100).clamp(0, 100));
+    }
+    return percents.reduce((a, b) => a < b ? a : b).clamp(0, 100).round();
   }
 
   Widget _buildHealth() {
