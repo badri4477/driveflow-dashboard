@@ -869,6 +869,11 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
                           controller: _tabController!,
                           isScrollable: showFullTabs,
                           padding: EdgeInsets.zero,
+                          // No Material 3 divider line under the rounded tab
+                          // box, and even spacing between tabs.
+                          dividerColor: Colors.transparent,
+                          dividerHeight: 0,
+                          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                           tabAlignment: showFullTabs
                               ? TabAlignment.start
                               : TabAlignment.fill,
@@ -4116,7 +4121,7 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
           ),
           const SizedBox(height: 16),
           // Total Amount — read-only, live (base service + parts + labour +
-          // GST + pickup/drop), same as web.
+          // GST; pickup/drop is added to the customer bill only), same as web.
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -4144,7 +4149,7 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Parts + labour + GST + pickup/drop',
+                        'Parts + labour + GST',
                         style: TextStyle(
                           fontSize: 12,
                           color: isDark
