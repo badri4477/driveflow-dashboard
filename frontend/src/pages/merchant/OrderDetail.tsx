@@ -286,8 +286,6 @@ const OrderDetail: React.FC = () => {
             <h1 className="text-xl md:text-2xl font-bold text-gray-900 truncate">Order #{booking.orderNumber ?? booking._id?.slice(-6).toUpperCase()}</h1>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <span>{new Date(booking.date).toLocaleDateString()}</span>
-              <span>•</span>
-              <span className="font-medium text-primary uppercase text-[10px] md:text-xs tracking-wider">{booking.status}</span>
             </div>
           </div>
         </div>
@@ -332,8 +330,9 @@ const OrderDetail: React.FC = () => {
                     <>
                         <TabsTrigger 
                             value="inspection"
-                            disabled={booking.status !== 'SERVICE_STARTED'}
-                            title={booking.status !== 'SERVICE_STARTED' ? "Available only when service is started" : ""}
+                            // Opens from Service Started onwards (read-only once the inspection is confirmed).
+                            disabled={!['SERVICE_STARTED', 'SERVICE_COMPLETED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED'].includes(booking.status)}
+                            title={!['SERVICE_STARTED', 'SERVICE_COMPLETED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED'].includes(booking.status) ? "Available once service is started" : ""}
                             className="px-3 py-2.5 text-xs font-bold uppercase tracking-wider transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-xl shadow-sm disabled:opacity-40"
                         >
                             Inspection
@@ -388,8 +387,26 @@ const OrderDetail: React.FC = () => {
                                     </div>
                                     <div>
                                         <p className="text-sm font-medium text-muted-foreground">Vehicle Details</p>
-                                        <p className="font-medium">{(booking.vehicle as unknown as Vehicle)?.licensePlate || 'N/A'}</p>
-                                        <p className="text-sm text-gray-500">{(booking.vehicle as unknown as Vehicle)?.make} {(booking.vehicle as unknown as Vehicle)?.model}</p>
+                                        {(() => {
+                                          // Same fields as the merchant app: vehicle + plate + variant, then Type / Color / Fuel Type.
+                                          const v = booking.vehicle as unknown as Vehicle | undefined;
+                                          const title = [v?.make, v?.model, v?.licensePlate].filter(Boolean).join(' ');
+                                          return (
+                                            <>
+                                              <p className="font-medium">
+                                                {title || 'N/A'}{v?.variant ? ` · ${v.variant}` : ''}
+                                              </p>
+                                              <dl className="mt-2 grid grid-cols-3 gap-x-4 gap-y-1 text-sm">
+                                                <dt className="text-muted-foreground">Type</dt>
+                                                <dt className="text-muted-foreground">Color</dt>
+                                                <dt className="text-muted-foreground">Fuel Type</dt>
+                                                <dd className="font-medium">{v?.type || 'Car'}</dd>
+                                                <dd className="font-medium">{v?.color || '—'}</dd>
+                                                <dd className="font-medium">{v?.fuelType || '—'}</dd>
+                                              </dl>
+                                            </>
+                                          );
+                                        })()}
                                     </div>
                                 </div>
                                 {/* Customer details hidden for merchants (user request). */}

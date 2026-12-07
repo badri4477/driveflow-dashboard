@@ -832,13 +832,7 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      _overviewPill(
-                        label: BookingDetail.getStatusLabel(
-                          _booking!.status,
-                          services: _booking?.services,
-                        ),
-                        icon: Icons.local_shipping_rounded,
-                      ),
+                      // Order status pill removed for merchants (user request).
                       _overviewPill(
                         label: isPaid
                             ? 'Paid'
@@ -1979,10 +1973,6 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
           _overviewCard(
             icon: Icons.directions_car_rounded,
             title: 'Vehicle Details',
-            trailing: _overviewPill(
-              label: statusLabel,
-              icon: Icons.check_circle_rounded,
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
