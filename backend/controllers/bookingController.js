@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
+import Payment from '../models/Payment.js';
 import SlotBlock from '../models/SlotBlock.js';
 import AvailableServicePincode from '../models/AvailableServicePincode.js';
 import { generateOrderNumber, formatOrderReference } from '../utils/orderNumber.js';
@@ -1943,6 +1944,12 @@ export const updateBookingStatus = async (req, res) => {
               amount: booking.finalAmount ?? booking.totalAmount ?? 0,
             };
           }
+          // Close any unfinished online checkout for this booking so admin
+          // and customer lists don't keep showing it as created/pending.
+          await Payment.updateMany(
+            { bookingId: booking._id, status: { $in: ['created', 'attempted', 'pending'] } },
+            { $set: { status: 'paid' } }
+          ).catch(() => {});
         } else if (!booking.deliveryOtp || !booking.deliveryOtp.verifiedAt) {
           return res.status(400).json({ message: 'OTP verification required before marking as DELIVERED' });
         }

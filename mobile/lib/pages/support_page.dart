@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -168,9 +169,7 @@ class _SupportPageState extends State<SupportPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to load tickets: $e')));
+        showTopSnackBar(SnackBar(content: Text('Failed to load tickets: $e')));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -183,9 +182,7 @@ class _SupportPageState extends State<SupportPage> {
       _replyController.text,
     );
     if (messageError != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(messageError)));
+      showTopSnackBar(SnackBar(content: Text(messageError)));
       return;
     }
 
@@ -199,15 +196,11 @@ class _SupportPageState extends State<SupportPage> {
       await _loadTickets();
       _scrollMessagesToBottom();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Reply sent!')));
+        showTopSnackBar(const SnackBar(content: Text('Reply sent!')));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to send reply: $e')));
+        showTopSnackBar(SnackBar(content: Text('Failed to send reply: $e')));
       }
     } finally {
       if (mounted) setState(() => _isReplying = false);
@@ -218,9 +211,7 @@ class _SupportPageState extends State<SupportPage> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not open ${uri.scheme}')));
+      showTopSnackBar(SnackBar(content: Text('Could not open ${uri.scheme}')));
     }
   }
 
@@ -321,9 +312,7 @@ class _SupportPageState extends State<SupportPage> {
                       _loadTickets();
                     } catch (e) {
                       if (context.mounted) {
-                        ScaffoldMessenger.of(
-                          context,
-                        ).showSnackBar(SnackBar(content: Text('Error: $e')));
+                        showTopSnackBar(SnackBar(content: Text('Error: $e')));
                       }
                     }
                   },

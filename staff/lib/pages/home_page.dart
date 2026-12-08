@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/booking.dart';
 import '../models/user.dart';
@@ -44,6 +45,8 @@ class _StaffHomePageState extends State<StaffHomePage> {
   bool _isProfileLoading = false;
   String? _errorText;
   StaffBottomNavTab _selectedTab = StaffBottomNavTab.dashboard;
+  /// Set when a home stat card opens the Orders tab: 'today' or 'completed'.
+  String? _ordersQuickFilter;
   late final VoidCallback _trackingListener;
   int _unreadNotifications = 0;
   String _ordersSearchQuery = '';
@@ -77,9 +80,18 @@ class _StaffHomePageState extends State<StaffHomePage> {
     _prepareAfterLogin();
   }
 
+  /// Live Status stays on across app restarts until logout.
+  static const _onlinePrefKey = 'staff_live_status_online';
+
   Future<void> _prepareAfterLogin() async {
     await PostLoginPermissions.request();
-    await _trackingService.stop();
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_onlinePrefKey) == true) {
+      await _trackingService.start();
+    } else {
+      await _trackingService.stop();
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadData() async {
@@ -140,6 +152,7 @@ class _StaffHomePageState extends State<StaffHomePage> {
 
   Future<void> _logout() async {
     await _trackingService.stop();
+    await (await SharedPreferences.getInstance()).remove(_onlinePrefKey);
     await _authService.logout();
     if (!mounted) return;
     context.read<ThemeProvider>().markUnauthenticated();
@@ -472,6 +485,10 @@ class _StaffHomePageState extends State<StaffHomePage> {
         await _trackingService.stop();
         StatusFeedback.auto('You are offline');
       }
+      await (await SharedPreferences.getInstance()).setBool(
+        _onlinePrefKey,
+        _trackingService.isTracking,
+      );
     } finally {
       if (mounted) setState(() => _togglingOnline = false);
     }
@@ -595,7 +612,10 @@ class _StaffHomePageState extends State<StaffHomePage> {
       selectedTab: _selectedTab,
       unreadCount: _unreadNotifications,
       onSelectTab: (tab) {
-        setState(() => _selectedTab = tab);
+        setState(() {
+          _selectedTab = tab;
+          _ordersQuickFilter = null;
+        });
         if (closeDrawer) Navigator.of(context).pop();
       },
       onNotifications: () async {
@@ -612,6 +632,13 @@ class _StaffHomePageState extends State<StaffHomePage> {
         Theme.of(context).brightness == Brightness.dark,
       ),
     );
+  }
+
+  void _openOrdersFiltered(String filter) {
+    setState(() {
+      _selectedTab = StaffBottomNavTab.orders;
+      _ordersQuickFilter = filter;
+    });
   }
 
   String get _selectedTitle {
@@ -1080,6 +1107,16 @@ class _StaffHomePageState extends State<StaffHomePage> {
         : deliveredJobs;
     List<BookingSummary> filteredOrders = jobsForDisplay;
     if (_selectedTab == StaffBottomNavTab.orders) {
+      if (_ordersQuickFilter == 'today') {
+        final now = DateTime.now();
+        filteredOrders = bookings.where((b) {
+          final d = DateTime.tryParse(b.date ?? '');
+          return d != null &&
+              d.year == now.year &&
+              d.month == now.month &&
+              d.day == now.day;
+        }).toList();
+      }
       final query = _ordersSearchQuery.trim();
       if (query.isNotEmpty) {
         filteredOrders = filteredOrders.where((b) {
@@ -1146,6 +1183,7 @@ class _StaffHomePageState extends State<StaffHomePage> {
                         children: [
                           Expanded(
                             child: _StatCard(
+                              onTap: () => _openOrdersFiltered('today'),
                               title: 'Today',
                               value: todayCount.toString(),
                               icon: Icons.inventory_2,
@@ -1157,6 +1195,7 @@ class _StaffHomePageState extends State<StaffHomePage> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: _StatCard(
+                              onTap: () => _openOrdersFiltered('completed'),
                               title: 'Completed',
                               value: completedCount.toString(),
                               icon: Icons.check_circle,
@@ -1202,6 +1241,23 @@ class _StaffHomePageState extends State<StaffHomePage> {
                         color: isDark ? Colors.white : Colors.black,
                       ),
                     ),
+                  if (_selectedTab == StaffBottomNavTab.orders &&
+                      _ordersQuickFilter != null) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: InputChip(
+                        label: Text(
+                          _ordersQuickFilter == 'today'
+                              ? "Today's orders"
+                              : 'Completed orders',
+                        ),
+                        onDeleted: () =>
+                            setState(() => _ordersQuickFilter = null),
+                        deleteButtonTooltipMessage: 'Clear filter',
+                      ),
+                    ),
+                  ],
                   if (_selectedTab == StaffBottomNavTab.orders) ...[
                     const SizedBox(height: 12),
                     Row(
@@ -1608,6 +1664,7 @@ class _StaffHomePageState extends State<StaffHomePage> {
                 onTabSelected: (tab) {
                   setState(() {
                     _selectedTab = tab;
+                    _ordersQuickFilter = null;
                   });
                 },
               ),
@@ -1751,8 +1808,10 @@ class _StatCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color color;
+  final VoidCallback? onTap;
 
   const _StatCard({
+    this.onTap,
     required this.title,
     required this.value,
     required this.icon,
@@ -1763,6 +1822,22 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final radius = BorderRadius.circular(20);
+    return Semantics(
+      button: onTap != null,
+      label: '$title: $value',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: _content(theme, isDark),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(ThemeData theme, bool isDark) {
     return Container(
       constraints: const BoxConstraints(minHeight: 104),
       padding: const EdgeInsets.all(18),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:carzzi/widgets/top_snackbar.dart';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -110,9 +111,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage>
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to delete vehicle: $e')));
+      showTopSnackBar(SnackBar(content: Text('Failed to delete vehicle: $e')));
     }
   }
 

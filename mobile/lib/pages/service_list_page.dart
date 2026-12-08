@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../core/env.dart';
@@ -73,7 +74,7 @@ class _ServiceListPageState extends State<ServiceListPage> {
       if (openBookHint) {
         Future.microtask(() {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
+          showTopSnackBar(
             const SnackBar(content: Text('Select a service to book')),
           );
           nav.clearArguments();
@@ -305,7 +306,6 @@ class _ServiceListPageState extends State<ServiceListPage> {
     required ServiceItem initialService,
     required List<ServiceItem> services,
   }) async {
-    final messenger = ScaffoldMessenger.of(context);
     final auth = context.read<AuthProvider>();
 
     try {
@@ -321,7 +321,7 @@ class _ServiceListPageState extends State<ServiceListPage> {
       Navigator.pushNamed(context, '/book', arguments: initialService.category);
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+        showTopSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }

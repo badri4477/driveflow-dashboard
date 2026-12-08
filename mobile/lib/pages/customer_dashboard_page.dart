@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/navigation_provider.dart';
@@ -1763,7 +1764,7 @@ class _RecentBookingsSection extends StatelessWidget {
                                 merchantComment,
                               );
                               if (merchantCommentError != null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                                showTopSnackBar(
                                   SnackBar(content: Text(merchantCommentError)),
                                 );
                                 return;
@@ -1773,7 +1774,7 @@ class _RecentBookingsSection extends StatelessWidget {
                                 platformComment,
                               );
                               if (platformCommentError != null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                                showTopSnackBar(
                                   SnackBar(content: Text(platformCommentError)),
                                 );
                                 return;
@@ -1805,7 +1806,7 @@ class _RecentBookingsSection extends StatelessWidget {
                                 }
                                 if (context.mounted) {
                                   Navigator.pop(context);
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                  showTopSnackBar(
                                     const SnackBar(
                                       content: Text(
                                         'Thank you for your feedback!',
@@ -1816,7 +1817,7 @@ class _RecentBookingsSection extends StatelessWidget {
                                 }
                               } catch (e) {
                                 if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                  showTopSnackBar(
                                     SnackBar(
                                       content: Text(
                                         'Failed to submit review: $e',

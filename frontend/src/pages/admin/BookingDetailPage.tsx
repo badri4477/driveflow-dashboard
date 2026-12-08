@@ -1610,7 +1610,7 @@ const BookingDetailPage: React.FC = () => {
                   <button
                     key={s.value}
                     onClick={() => handleStatusUpdate(s.value)}
-                    disabled={booking.status === s.value}
+                    disabled={booking.status === s.value && !(s.value === 'DELIVERED' && booking.paymentStatus !== 'paid')}
                     className={`px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all shrink-0
                       ${booking.status === s.value 
                         ? 'bg-primary text-primary-foreground shadow-md' 

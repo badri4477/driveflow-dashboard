@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import '../../core/app_colors.dart';
 import '../../services/vehicle_service.dart';
 import '../models/vehicle.dart';
@@ -561,7 +562,7 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
 
   Future<void> _handleFinalSubmit() async {
     if (!_isEditing && _entryMode == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         const SnackBar(
           content: Text('Tap Search to look up the vehicle details.'),
         ),
@@ -572,7 +573,7 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
     if (_selectedBrand == null ||
         _selectedModel == null ||
         _selectedVariant == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         const SnackBar(
           content: Text('Please select a brand, model and variant'),
         ),
@@ -580,13 +581,11 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
       return;
     }
     if (_year == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Please select the year')));
+      showTopSnackBar(const SnackBar(content: Text('Please select the year')));
       return;
     }
     if (_fuelType == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         const SnackBar(content: Text('Please select a fuel type')),
       );
       return;
@@ -624,7 +623,7 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
       }
       _service.clearCache();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           SnackBar(
             content: Text(
               _isEditing
@@ -637,7 +636,7 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           SnackBar(
             content: Text(
               _isEditing

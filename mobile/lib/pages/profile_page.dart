@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -569,7 +570,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
     if (result != true || !context.mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
     final auth = context.read<AuthProvider>();
     final ok = await auth.deleteAccount();
     if (!context.mounted) return;
@@ -577,7 +577,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (ok) {
       Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
     } else {
-      messenger.showSnackBar(
+      showTopSnackBar(
         SnackBar(
           content: Text(auth.lastError ?? 'Failed to delete account'),
         ),
@@ -657,9 +657,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       final msg = e is ApiException
                           ? e.message
                           : e.toString().replaceFirst('Exception: ', '');
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text(msg)));
+                      showTopSnackBar(SnackBar(content: Text(msg)));
                     }
                   }
                 },
@@ -705,9 +703,7 @@ class _ProfilePageState extends State<ProfilePage> {
         final msg = e is ApiException
             ? e.message
             : e.toString().replaceFirst('Exception: ', '');
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(msg)));
+        showTopSnackBar(SnackBar(content: Text(msg)));
       }
     }
   }
@@ -1144,16 +1140,14 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
     } on PlacesApiException catch (e) {
       if (!mounted) return;
       setState(() => _searching = false);
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         SnackBar(content: Text('Place search failed: ${e.status}')),
       );
     } catch (e) {
       debugPrint('[Places] search error: $e');
       if (!mounted) return;
       setState(() => _searching = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Place search failed: $e')));
+      showTopSnackBar(SnackBar(content: Text('Place search failed: $e')));
     }
   }
 
@@ -1266,9 +1260,7 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
       await _setSelectedLocation(LatLng(pos.latitude, pos.longitude), zoom: 18);
     } catch (e) {
       if (!silent && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.toString())));
+        showTopSnackBar(SnackBar(content: Text(e.toString())));
       }
     } finally {
       if (mounted) setState(() => _locating = false);
@@ -1280,7 +1272,7 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
       (a) => a.label.trim().toLowerCase() == _label.trim().toLowerCase(),
     );
     if (duplicateLabel) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         SnackBar(
           content: Text(
             'A "$_label" address already exists. Please edit or delete it first, or choose a different label.',
@@ -1308,9 +1300,7 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
         final msg = e is ApiException
             ? e.message
             : e.toString().replaceFirst('Exception: ', '');
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(msg)));
+        showTopSnackBar(SnackBar(content: Text(msg)));
       }
     }
   }

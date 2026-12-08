@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -723,7 +724,7 @@ class NotificationService {
 
       final currentContext = rootNavigatorKey.currentContext;
       if (currentContext != null && currentContext.mounted) {
-        ScaffoldMessenger.of(currentContext).showSnackBar(
+        showTopSnackBar(
           SnackBar(
             content: Text(
               status == 'Approved'
@@ -738,7 +739,7 @@ class NotificationService {
       final currentContext = rootNavigatorKey.currentContext;
       if (currentContext != null && currentContext.mounted) {
         final message = e is ApiException ? e.message : e.toString();
-        ScaffoldMessenger.of(currentContext).showSnackBar(
+        showTopSnackBar(
           SnackBar(
             content: Text(
               message.toLowerCase().contains('already resolved')

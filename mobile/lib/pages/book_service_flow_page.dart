@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -525,18 +526,18 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
               _precomputeConfirmStepData();
             }
           });
-          ScaffoldMessenger.of(context).showSnackBar(
+          showTopSnackBar(
             const SnackBar(content: Text('Coupon applied successfully!')),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
+          showTopSnackBar(
             SnackBar(content: Text(result['message'] ?? 'Invalid coupon')),
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           SnackBar(
             content: Text(
               e.toString().replaceAll(
@@ -945,7 +946,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
   void _toggleServiceSelection(ServiceItem service) {
     final alreadySelected = _selectedServiceIds.contains(service.id);
     if (!alreadySelected && _isQuoteService(service)) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         SnackBar(
           content: Text(
             '${service.name}: the price for your car will be confirmed by Carzzi. You can still book now.',
@@ -2762,7 +2763,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
 
     if (_currentStep == 1) {
       if (_selectedServiceIds.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           const SnackBar(content: Text('Please select at least one service')),
         );
         return;
@@ -2788,7 +2789,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
               selectedBrand != null &&
               (_getBrandPrice(isBattery, selectedBrand) ?? 0) > 0;
           if (!hasPrice) {
-            ScaffoldMessenger.of(context).showSnackBar(
+            showTopSnackBar(
               SnackBar(
                 content: Text(
                   'Please select a ${isBattery ? 'battery' : 'tyre'} brand',
@@ -2804,13 +2805,13 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
     }
     if (_currentStep == 2) {
       if (_selectedTimeSlot == null || _selectedAddress == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           const SnackBar(content: Text('Please select slot and location')),
         );
         return;
       }
       if (!_isSelectedLocationAllowed) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           const SnackBar(
             content: Text(
               'Service booking is not enabled for this pincode. Please choose another location.',
@@ -2823,7 +2824,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
       if (_selectedTimeSlot == null ||
           !latestAvailable.contains(_selectedTimeSlot)) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           const SnackBar(
             content: Text(
               'Selected slot is no longer available. Please choose another slot.',
@@ -3878,9 +3879,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
                       final message = pin == null
                           ? '${addr.label}: could not detect pincode. Edit the address in Profile or use the map.'
                           : '${addr.label}: service is not available for pincode $pin.';
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text(message)));
+                      showTopSnackBar(SnackBar(content: Text(message)));
                       return;
                     }
                     setState(() {
@@ -4725,16 +4724,14 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
     } on PlacesApiException catch (e) {
       if (!mounted) return;
       setState(() => _locationSearching = false);
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         SnackBar(content: Text('Place search failed: ${e.status}')),
       );
     } catch (e) {
       debugPrint('[Places] search error: $e');
       if (!mounted) return;
       setState(() => _locationSearching = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Place search failed: $e')));
+      showTopSnackBar(SnackBar(content: Text('Place search failed: $e')));
     }
   }
 
@@ -4872,7 +4869,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
         _selectedServiceIds.isEmpty ||
         _selectedAddress == null ||
         _selectedTimeSlot == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         const SnackBar(content: Text('Please complete all steps')),
       );
       return;
@@ -4903,19 +4900,19 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
 
       final bookingDateTime = _composeBookingDateTime();
       if (bookingDateTime == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           const SnackBar(content: Text('Please select a valid slot')),
         );
         return;
       }
       if (_selectedLatLng == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           const SnackBar(content: Text('Please select a valid map location')),
         );
         return;
       }
       if (!_isSelectedLocationAllowed) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           const SnackBar(
             content: Text(
               'Service booking is not enabled for this pincode. Please choose another location.',
@@ -4965,7 +4962,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
           }
           await _processPayment(tempBookingData: res);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
+          showTopSnackBar(
             const SnackBar(
               content: Text(
                 'Payment setup error: missing temporary booking id. Please try again.',
@@ -4980,7 +4977,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
       // Send a socket event to trigger a refresh on the dashboard
       context.read<SocketService>().sendEvent('booking_created');
 
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         const SnackBar(
           content: Text('Booking confirmed! We have scheduled your service.'),
         ),
@@ -4989,9 +4986,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
       _navigateToHomeAfterBooking();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to create booking: $e')));
+        showTopSnackBar(SnackBar(content: Text('Failed to create booking: $e')));
       }
     } finally {
       if (mounted) {
@@ -5104,7 +5099,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
 
       if (orderId.isEmpty || paymentSessionId.isEmpty) {
         closeLoadingDialog();
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           const SnackBar(
             content: Text('Payment setup failed. Please try again.'),
             backgroundColor: Colors.red,
@@ -5115,7 +5110,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
 
       if (kIsWeb) {
         closeLoadingDialog();
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           const SnackBar(
             content: Text('Payments are only available on mobile'),
           ),
@@ -5143,9 +5138,7 @@ class _BookServiceFlowPageState extends State<BookServiceFlowPage> {
     } catch (e) {
       if (mounted) {
         closeLoadingDialog();
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Payment initiation error: $e')));
+        showTopSnackBar(SnackBar(content: Text('Payment initiation error: $e')));
       }
     }
   }

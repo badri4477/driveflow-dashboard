@@ -50,7 +50,6 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
   bool _isSaving = false;
   TabController? _tabController;
   bool _serviceStartedLocally = false;
-  bool _serviceStartingOverlay = false;
   double? _staffLat;
   double? _staffLng;
 
@@ -687,12 +686,7 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
       }
     }
 
-    final showStartingOverlay = newStatus == 'SERVICE_STARTED';
-    if (showStartingOverlay) {
-      setState(() => _serviceStartingOverlay = true);
-    } else {
-      setState(() => _isSaving = true);
-    }
+    setState(() => _isSaving = true);
     try {
       await _service.updateBookingStatus(_booking!.id, newStatus);
       await _load(_booking!.id);
@@ -713,7 +707,6 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _serviceStartingOverlay = false;
         });
       }
     }
@@ -992,48 +985,6 @@ class _MerchantOrderDetailPageState extends State<MerchantOrderDetailPage>
                   ),
             floatingActionButton: _buildChatButton(),
           ),
-          if (_serviceStartingOverlay)
-            Positioned.fill(
-              child: ColoredBox(
-                color: Colors.black.withValues(alpha: 0.45),
-                child: Center(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 32),
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.backgroundSecondary
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Starting service…',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: isDark ? Colors.white : Colors.black87,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Please wait while we update this order.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark ? Colors.grey[400] : Colors.grey[600],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

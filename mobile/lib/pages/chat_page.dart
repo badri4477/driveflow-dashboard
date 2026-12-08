@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -171,7 +172,7 @@ class _ChatPageState extends State<ChatPage> {
     final messageError = FormValidation.validateChatMessage(_messageController.text);
     if (messageError != null || _isSending) {
       if (messageError != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           SnackBar(content: Text(messageError)),
         );
       }
@@ -223,7 +224,7 @@ class _ChatPageState extends State<ChatPage> {
       await _api.putJson('/approvals/$approvalId', body: {'status': status});
       _socketService.emit('getMessages', {'bookingId': _bookingId});
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           SnackBar(
             content: Text('Request ${status.toLowerCase()} successfully'),
           ),
@@ -231,7 +232,7 @@ class _ChatPageState extends State<ChatPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           SnackBar(content: Text('Failed to $status request: $e')),
         );
       }

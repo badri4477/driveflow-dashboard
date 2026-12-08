@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_colors.dart';
@@ -91,7 +92,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     try {
       await _service.deleteNotification(item.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         const SnackBar(
           content: Text('Notification deleted'),
           duration: Duration(seconds: 2),
@@ -102,7 +103,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       setState(() {
         _items = originalItems;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         SnackBar(
           content: Text('Failed to delete notification: $e'),
           backgroundColor: Colors.red,
@@ -120,7 +121,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     try {
       await _service.clearAll();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         const SnackBar(
           content: Text('All notifications cleared'),
           duration: Duration(seconds: 2),
@@ -131,7 +132,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       setState(() {
         _items = originalItems;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         SnackBar(
           content: Text('Failed to clear notifications: $e'),
           backgroundColor: Colors.red,
@@ -183,14 +184,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
     if (approvalId == null || approvalId.isEmpty) return;
     if (_approvalActionLoading.contains(item.id)) return;
 
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     setState(() => _approvalActionLoading.add(item.id));
     try {
       await _api.putAny('/approvals/$approvalId', body: {'status': status});
       await _handleMarkAsRead(item);
       if (!context.mounted) return;
-      messenger.showSnackBar(
+      showTopSnackBar(
         SnackBar(
           content: Text(
             status == 'Approved'
@@ -216,7 +216,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         await _handleMarkAsRead(item);
       }
       if (!context.mounted) return;
-      messenger.showSnackBar(
+      showTopSnackBar(
         SnackBar(
           content: Text(
             alreadyResolved

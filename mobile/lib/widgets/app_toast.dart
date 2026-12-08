@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import '../core/app_colors.dart';
 import '../main.dart' show rootNavigatorKey;
 
@@ -49,7 +50,7 @@ class AppToast {
     // "multiple heroes share the same tag". removeCurrentSnackBar() removes
     // it instantly instead, so there's never more than one in the tree.
     messenger.removeCurrentSnackBar();
-    messenger.showSnackBar(
+    showTopSnackBar(
       SnackBar(
         content: Row(
           children: [

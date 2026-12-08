@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../widgets/customer_drawer.dart';
@@ -77,7 +78,7 @@ class _MainNavigationPageState extends State<MainNavigationPage>
     if (_lastBackPress == null ||
         now.difference(_lastBackPress!) > const Duration(seconds: 2)) {
       _lastBackPress = now;
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         const SnackBar(
           content: Text('Press back again to exit'),
           duration: Duration(seconds: 2),

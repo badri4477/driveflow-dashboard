@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -735,7 +736,7 @@ class _CarzziDashboardState extends State<CarzziDashboard>
                                       merchantComment,
                                     );
                                 if (merchantCommentError != null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                  showTopSnackBar(
                                     SnackBar(
                                       content: Text(merchantCommentError),
                                     ),
@@ -747,7 +748,7 @@ class _CarzziDashboardState extends State<CarzziDashboard>
                                       platformComment,
                                     );
                                 if (platformCommentError != null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                  showTopSnackBar(
                                     SnackBar(
                                       content: Text(platformCommentError),
                                     ),
@@ -781,7 +782,7 @@ class _CarzziDashboardState extends State<CarzziDashboard>
                                   }
                                   if (context.mounted) {
                                     Navigator.pop(context);
-                                    ScaffoldMessenger.of(context).showSnackBar(
+                                    showTopSnackBar(
                                       const SnackBar(
                                         content: Text(
                                           'Thank you for your feedback!',
@@ -792,7 +793,7 @@ class _CarzziDashboardState extends State<CarzziDashboard>
                                   }
                                 } catch (e) {
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
+                                    showTopSnackBar(
                                       SnackBar(
                                         content: Text(
                                           'Failed to submit review: $e',

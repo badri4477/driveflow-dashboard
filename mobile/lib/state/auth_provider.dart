@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'package:flutter/material.dart';
 import '../main.dart'; // import rootNavigatorKey
 import '../core/api_client.dart';
@@ -57,7 +58,7 @@ class AuthProvider extends ChangeNotifier {
 
           if (rootNavigatorKey.currentContext != null) {
             final role = updatedUser.role?.toLowerCase() ?? 'user';
-            ScaffoldMessenger.of(rootNavigatorKey.currentContext!).showSnackBar(
+            showTopSnackBar(
               SnackBar(
                 content: Text('Your role has been updated to $role.'),
                 duration: const Duration(seconds: 5),

@@ -1124,11 +1124,14 @@ class _StaffOrderDetailPageState extends State<StaffOrderDetailPage> {
           booking.prePickupPhotos,
           isBatteryTire ? null : const ['Front', 'Back', 'Left', 'Right'],
         ),
-        (
-          'After Service Photos',
-          booking.serviceExecution?.afterPhotos ?? const [],
-          null,
-        ),
+        // Merchant's after-service photos aren't needed by staff; battery /
+        // tyre after-installation photos are staff's own, so keep those.
+        if (isBatteryTire)
+          (
+            'After Installation Photos',
+            booking.serviceExecution?.afterPhotos ?? const [],
+            null,
+          ),
       ],
     ].where((e) => e.$2.isNotEmpty).toList();
     if (sections.isEmpty) return const SizedBox.shrink();

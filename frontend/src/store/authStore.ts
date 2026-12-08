@@ -111,6 +111,9 @@ export const useAuthStore = create<AuthState>()((set) => ({
   logout: () => {
     clearMemoryAccessToken();
     sessionStorage.removeItem('hasSeenNoVehicleModal');
+    // Live Status (staff online switch) stays on until logout.
+    localStorage.removeItem('isTracking');
+    localStorage.removeItem('activeBookingId');
     set({ user: null, isAuthenticated: false, role: null, authHydrated: true });
   },
   setAuthHydrated: (hydrated) => set({ authHydrated: hydrated }),

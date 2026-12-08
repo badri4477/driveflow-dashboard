@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:staff/widgets/top_snackbar.dart';
 
 import '../../core/app_colors.dart';
 import '../../main.dart' show rootNavigatorKey;
@@ -66,7 +67,7 @@ class StatusFeedback {
     if (messenger == null) return;
 
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
+    showTopSnackBar(
       SnackBar(
         content: Row(
           children: [

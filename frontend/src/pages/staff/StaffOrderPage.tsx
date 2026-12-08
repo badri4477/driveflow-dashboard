@@ -494,7 +494,8 @@ const StaffOrderPage: React.FC = () => {
     // still in progress (wait for it to load so a finished one never tracks).
     if (!id || !order) return;
     if (isOrderFinished) {
-      stopTracking();
+      // Keep the staff's Live Status switch as they set it (it stays on until
+      // logout); just stop tying tracking to this finished order.
       setActiveBookingId(null);
       return;
     }

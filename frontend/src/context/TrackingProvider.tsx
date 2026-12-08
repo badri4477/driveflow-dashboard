@@ -241,6 +241,16 @@ export const TrackingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [user?._id, user?.role, user?.subRole]);
 
+  // Logging out turns Live Status off; it otherwise survives reloads.
+  const prevUserId = useRef<string | undefined>(user?._id);
+  useEffect(() => {
+    if (prevUserId.current && !user?._id) {
+      setIsTracking(false);
+      localStorage.removeItem('isTracking');
+    }
+    prevUserId.current = user?._id;
+  }, [user?._id]);
+
   const startTracking = useCallback(() => {
     setIsTracking(true);
     localStorage.setItem('isTracking', 'true');

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:carzzi/widgets/top_snackbar.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -663,14 +664,14 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
 
         if (kIsWeb) {
           closeLoadingDialog();
-          ScaffoldMessenger.of(context).showSnackBar(
+          showTopSnackBar(
             const SnackBar(
               content: Text('Payments are only available on mobile'),
             ),
           );
         } else if (orderId.isEmpty || paymentSessionId.isEmpty) {
           closeLoadingDialog();
-          ScaffoldMessenger.of(context).showSnackBar(
+          showTopSnackBar(
             const SnackBar(
               content: Text('Payment setup failed. Please try again.'),
               backgroundColor: Colors.red,
@@ -698,7 +699,7 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
     } catch (e) {
       if (!mounted) return;
       closeLoadingDialog();
-      ScaffoldMessenger.of(context).showSnackBar(
+      showTopSnackBar(
         SnackBar(
           content: Text('Payment initiation failed: $e'),
           backgroundColor: Colors.red,
@@ -809,7 +810,7 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
         setState(() {
           _booking = updated;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           const SnackBar(
             content: Text('Coupon applied successfully!'),
             backgroundColor: Colors.green,
@@ -818,7 +819,7 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        showTopSnackBar(
           SnackBar(
             content: Text('Failed to apply coupon: $e'),
             backgroundColor: Colors.red,
@@ -1020,7 +1021,7 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
                                 if (context.mounted) {
                                   Navigator.pop(context);
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
+                                    showTopSnackBar(
                                       const SnackBar(
                                         content: Text(
                                           'Thank you for your feedback!',
@@ -1032,7 +1033,7 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
                                 }
                               } catch (e) {
                                 if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                  showTopSnackBar(
                                     SnackBar(
                                       content: Text(
                                         'Failed to submit review: $e',
@@ -1506,7 +1507,7 @@ class _TrackBookingPageState extends State<TrackBookingPage> {
         );
       } else {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          showTopSnackBar(
             const SnackBar(content: Text('Could not launch invoice URL')),
           );
         }
