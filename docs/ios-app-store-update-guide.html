@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Carzzi – iOS App Store Update Guide (Mac)</title>
+<style>
+@page{size:A4;margin:16mm 14mm}
+body{font-family:-apple-system,"Segoe UI",Arial,sans-serif;color:#1d1d1f;font-size:11.5pt;line-height:1.5}
+h1{font-size:24pt;margin:0 0 4px}h2{font-size:15pt;margin:26px 0 8px;border-bottom:2px solid #0071e3;padding-bottom:4px;page-break-after:avoid}
+h3{font-size:12pt;margin:16px 0 6px}
+code,pre{font-family:Menlo,Consolas,monospace;font-size:10pt}
+pre{background:#1e1e1e;color:#e6e6e6;padding:10px 12px;border-radius:6px;white-space:pre-wrap;page-break-inside:avoid}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:10.5pt}th{background:#f2f2f7}
+.note{background:#fff8e1;border:1px solid #f0c040;padding:8px 12px;border-radius:6px;margin:10px 0}
+.ok{background:#e8f5e9;border:1px solid #66bb6a;padding:8px 12px;border-radius:6px;margin:10px 0}
+.shot{border:1px solid #bbb;border-radius:8px;overflow:hidden;margin:10px 0 4px;page-break-inside:avoid;font-size:10pt}
+.bar{background:#e8e8ed;padding:6px 10px;display:flex;gap:6px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}.r{background:#ff5f57}.y{background:#febc2e}.g{background:#28c840}
+.bar span.t{margin-left:10px;color:#555}
+.body{padding:12px;background:#fff}
+.cap{font-size:9.5pt;color:#666;margin-bottom:12px;font-style:italic}
+.btn{display:inline-block;background:#0071e3;color:#fff;padding:4px 12px;border-radius:6px;font-weight:600}
+.btn2{display:inline-block;border:1px solid #0071e3;color:#0071e3;padding:3px 10px;border-radius:6px}
+.hl{outline:3px solid #ff3b30;outline-offset:2px;border-radius:4px}
+.side{display:flex}.side .l{width:150px;background:#f5f5f7;padding:10px;border-right:1px solid #ddd}.side .m{flex:1;padding:12px}
+.field{border:1px solid #ccc;border-radius:5px;padding:4px 8px;margin:3px 0 8px;background:#fafafa}
+.lbl{font-weight:600;font-size:9.5pt;color:#444}
+.pb{page-break-before:always}
+ol li{margin:4px 0}
+</style></head><body>
+
+<h1>Carzzi iOS App Store Update Guide</h1>
+<div>How to publish a new version of <b>Carzzi</b> (customer app) and <b>Carzzi Staff</b> on the Apple App Store, using a Mac.</div>
+<div class="note"><b>About the screenshots:</b> the images in this guide are drawings of the Xcode and App Store Connect screens, made for this guide. Apple changes these screens from time to time, so labels on your Mac may look a little different. Look for the red boxes, which mark what to click.</div>
+
+<h2>0. Quick reference</h2>
+<table>
+<tr><th></th><th>Customer app</th><th>Staff app</th></tr>
+<tr><td>Folder in repo</td><td><code>mobile/</code></td><td><code>staff/</code></td></tr>
+<tr><td>App Store name</td><td>Carzzi</td><td>Carzzi Staff</td></tr>
+<tr><td>Bundle ID</td><td><code>com.carzzi.user</code></td><td><code>com.carzzi.staff</code></td></tr>
+<tr><td>Version in pubspec.yaml now</td><td><code>1.0.7+15</code></td><td><code>1.0.1+5</code></td></tr>
+</table>
+<p>In <code>version: 1.0.7+15</code>, <b>1.0.7</b> is the version users see, and <b>15</b> is the build number. Every upload needs a <b>higher build number</b> than the last upload. A new release on the store also needs a higher version than the live one.</p>
+
+<h2>1. One-time Mac setup</h2>
+<p>Skip this section if the Mac has built the apps before.</p>
+<ol>
+<li>Install <b>Xcode</b> from the Mac App Store, open it once and accept the licence.</li>
+<li>Install Flutter (<a href="https://docs.flutter.dev/get-started/install/macos">docs.flutter.dev</a>) and CocoaPods.</li>
+<li>Sign in to the Apple developer account: <b>Xcode → Settings → Accounts → +</b>, then pick Apple ID.</li>
+<li>Get the code onto the Mac.</li>
+</ol>
+<pre>xcode-select --install
+sudo gem install cocoapods        # or: brew install cocoapods
+flutter doctor                     # every line should show a green tick
+git clone &lt;repo-url&gt; driveflow-dashboard
+cd driveflow-dashboard</pre>
+<p>If the repo is already on the Mac, update it instead with <code>git checkout main &amp;&amp; git pull</code>.</p>
+
+<div class="shot"><div class="bar"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span class="t">Xcode Settings – Accounts</span></div>
+<div class="side"><div class="l">General<br><b>Accounts</b><br>Behaviors<br>Navigation<br>Themes</div>
+<div class="m"><div class="lbl">Apple IDs</div><div class="field">team@company.com</div>
+<div class="lbl">Team</div><div class="field">Your Company (Admin)</div>
+<span class="btn2 hl">+</span> &nbsp; <span class="btn2">Manage Certificates…</span></div></div></div>
+<div class="cap">Figure 1: Add the Apple ID with the <b>+</b> button. The company team should then appear under it.</div>
+
+<h2 class="pb">2. Raise the version number</h2>
+<p>Open <code>mobile/pubspec.yaml</code> (or <code>staff/pubspec.yaml</code>) and raise the version. For example:</p>
+<pre>version: 1.0.7+15   →   version: 1.0.8+16</pre>
+<div class="note">If version 1.0.7 (build 15) has <b>not</b> been uploaded to Apple yet, keep it as it is. Raise only the numbers that Apple already has.</div>
+
+<h2>3. Build the app</h2>
+<p>Run these in Terminal. The example uses the customer app; for the Staff app, use <code>cd staff</code> instead.</p>
+<pre>cd mobile
+flutter clean
+flutter pub get
+cd ios &amp;&amp; pod install --repo-update &amp;&amp; cd ..
+flutter build ipa --release</pre>
+<p>When the build finishes, the archive is saved at <code>build/ios/archive/Runner.xcarchive</code>.</p>
+
+<h2>4. Upload with Xcode</h2>
+<ol>
+<li>Run <code>open ios/Runner.xcworkspace</code>. Open the <b>.xcworkspace</b> file, not the .xcodeproj file.</li>
+<li>Click <b>Runner</b> in the left panel, then <b>Signing &amp; Capabilities</b>. Make sure the company <b>Team</b> is selected and <b>Automatically manage signing</b> is ticked.</li>
+<li>At the top of the window, set the run destination to <b>Any iOS Device (arm64)</b>.</li>
+<li>From the menu, choose <b>Product → Archive</b>. This takes a few minutes.</li>
+<li>The <b>Organizer</b> window opens. Select the new archive, then click <b>Distribute App → App Store Connect → Upload</b>, and keep the default options.</li>
+</ol>
+
+<div class="shot"><div class="bar"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span class="t">Runner – Signing &amp; Capabilities</span></div>
+<div class="body"><div class="lbl">Target: Runner</div>
+<span class="hl">☑ Automatically manage signing</span><br><br>
+<div class="lbl">Team</div><div class="field hl">Your Company</div>
+<div class="lbl">Bundle Identifier</div><div class="field">com.carzzi.user</div></div></div>
+<div class="cap">Figure 2: Signing settings. The Team must be the company account.</div>
+
+<div class="shot"><div class="bar"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span class="t">Organizer – Archives</span></div>
+<div class="side"><div class="l"><b>Archives</b><br>Crashes<br>Energy</div>
+<div class="m"><table><tr><th>Name</th><th>Created</th><th>Version</th></tr>
+<tr style="background:#dbe9ff"><td>Runner</td><td>Today</td><td>1.0.8 (16)</td></tr>
+<tr><td>Runner</td><td>Earlier</td><td>1.0.7 (15)</td></tr></table>
+<span class="btn hl">Distribute App</span> &nbsp; <span class="btn2">Validate App</span></div></div></div>
+<div class="cap">Figure 3: Select the newest archive and click <b>Distribute App</b>.</div>
+
+<p><b>Other way to upload:</b> drag the <code>build/ios/ipa/*.ipa</code> file into Apple's <b>Transporter</b> app and click <b>Deliver</b>.</p>
+
+<h2 class="pb">5. Submit in App Store Connect</h2>
+<ol>
+<li>Go to <a href="https://appstoreconnect.apple.com">appstoreconnect.apple.com</a>, then <b>Apps</b>, then <b>Carzzi</b> (or <b>Carzzi Staff</b>).</li>
+<li>Next to <b>iOS App</b> on the left, click <b>+</b> and type the new version number, for example <code>1.0.8</code>.</li>
+<li>Fill in <b>What's New in This Version</b>. This is the release-notes text users see.</li>
+<li>Under <b>Build</b>, click <b>Add Build</b> and choose the uploaded build. Apple can take 10 to 30 minutes to process it before you can pick it.</li>
+<li>If Apple asks about <b>export compliance</b> (encryption), answer <b>No</b>. This answer is correct for apps that use only standard HTTPS.</li>
+<li>Click <b>Add for Review</b>, then <b>Submit to App Review</b>.</li>
+</ol>
+
+<div class="shot"><div class="bar"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span class="t">App Store Connect – Carzzi</span></div>
+<div class="side"><div class="l"><b>iOS App</b> <span class="hl">&nbsp;+&nbsp;</span><br>&nbsp;1.0.8 Prepare for Submission<br>&nbsp;1.0.7 Ready for Distribution<br><br>General<br>TestFlight</div>
+<div class="m"><div class="lbl">What's New in This Version</div><div class="field hl" style="height:44px">Bug fixes and performance improvements.</div>
+<div class="lbl">Build</div><div class="field"><span class="btn2 hl">Add Build</span> &nbsp; 1.0.8 (16)</div>
+<div style="text-align:right"><span class="btn hl">Add for Review</span></div></div></div></div>
+<div class="cap">Figure 4: Create the new version with <b>+</b>, fill in the release notes, attach the build, then click <b>Add for Review</b>.</div>
+
+<div class="ok">Apple usually reviews an app in 24 to 48 hours. You will get an email when it is approved, and the app then goes live, either automatically or when you release it, depending on the release option you chose.</div>
+
+<h2>6. Common problems</h2>
+<table>
+<tr><th>Error</th><th>Fix</th></tr>
+<tr><td>"The bundle version must be higher…"</td><td>Raise the number after the <b>+</b> in pubspec.yaml and build again.</td></tr>
+<tr><td>Signing or provisioning profile error</td><td>Check that the Team is selected in Signing &amp; Capabilities and that the Apple ID can manage certificates.</td></tr>
+<tr><td>CocoaPods or "module not found" error</td><td>Run <code>cd ios &amp;&amp; pod deintegrate &amp;&amp; pod install --repo-update</code>.</td></tr>
+<tr><td>The build does not appear in App Store Connect</td><td>Wait up to 30 minutes, and check email for a "missing compliance" or "invalid binary" message.</td></tr>
+<tr><td>Rejected for missing permission text</td><td>Add the matching <code>NS…UsageDescription</code> key (camera, location, photos) in <code>ios/Runner/Info.plist</code>.</td></tr>
+</table>
+
+<h2>7. Checklist</h2>
+<ol>
+<li>Version raised in pubspec.yaml</li>
+<li><code>flutter build ipa</code> finished without errors</li>
+<li>Archive uploaded (Xcode Organizer or Transporter)</li>
+<li>New version created in App Store Connect, with release notes</li>
+<li>Build attached, export compliance answered</li>
+<li>Submitted to App Review</li>
+<li>Same steps repeated for the other app, if it changed</li>
+</ol>
+</body></html>
