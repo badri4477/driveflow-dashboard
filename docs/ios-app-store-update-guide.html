@@ -141,4 +141,70 @@ flutter build ipa --release</pre>
 <li>Submitted to App Review</li>
 <li>Same steps repeated for the other app, if it changed</li>
 </ol>
+
+<h1 class="pb">Android Play Store Update Guide</h1>
+<div>How to publish a new version of both apps on Google Play. You can build the Android files on Windows or on a Mac.</div>
+
+<h2>A0. Quick reference</h2>
+<table>
+<tr><th></th><th>Customer app</th><th>Staff app</th></tr>
+<tr><td>Package name</td><td><code>com.carzzi.user</code></td><td><code>com.carzzi.staff</code></td></tr>
+<tr><td>Version (same pubspec.yaml as iOS)</td><td><code>1.0.7+15</code></td><td><code>1.0.1+5</code></td></tr>
+<tr><td>Signing key</td><td colspan="2"><code>keystore/carzzi-upload.jks</code> (alias <code>carzzi</code>), used by both apps</td></tr>
+</table>
+<p>On Android, the number after the <b>+</b> is the <b>versionCode</b>. It must be higher than the versionCode of every build already uploaded to Play.</p>
+
+<div class="note"><b>Important: the signing key is not in git.</b> The files <code>keystore/carzzi-upload.jks</code>, <code>mobile/android/key.properties</code> and <code>staff/android/key.properties</code> are left out of git on purpose, so a fresh <code>git pull</code> will not bring them. Without them the build is signed with a <b>debug key</b>, and Play Console rejects it. You have two options:
+<ul><li><b>Build the Android files on the Windows laptop</b>, where these files already exist. This is the easiest option.</li>
+<li>Or copy those three files to the same paths on the Mac, using a USB drive or AirDrop. Do not send them by email or chat.</li></ul>
+Keep a backup of the <code>.jks</code> file and its passwords. If the key is lost, you cannot publish updates without asking Google to reset the upload key.</div>
+
+<h2>A1. Build the App Bundle (.aab)</h2>
+<pre>cd mobile                 # or: cd staff
+flutter clean
+flutter pub get
+flutter build appbundle --release</pre>
+<p>The output file is <code>build/app/outputs/bundle/release/app-release.aab</code>.</p>
+<p>To check that the file is signed with the release key, not the debug key, run the command below. The output should show the <b>carzzi</b> certificate (CN), not "Android Debug".</p>
+<pre>keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab</pre>
+
+<h2>A2. Upload in Play Console</h2>
+<ol>
+<li>Go to <a href="https://play.google.com/console">play.google.com/console</a> and select <b>Carzzi</b> (or <b>Carzzi Staff</b>).</li>
+<li>In the left menu, go to <b>Test and release → Production</b>. To test first, use <b>Internal testing</b> instead.</li>
+<li>Click <b>Create new release</b>.</li>
+<li>Under <b>App bundles</b>, click <b>Upload</b> and choose <code>app-release.aab</code>.</li>
+<li>The <b>Release name</b> fills in by itself, for example <code>15 (1.0.7)</code>. Fill in the <b>Release notes</b>, which is the "What's new" text users see.</li>
+<li>Click <b>Next</b>. Check the warnings: yellow ones are OK, red ones must be fixed.</li>
+<li>Click <b>Save</b>, then <b>Send changes for review</b> (on some screens, <b>Start rollout to Production</b>).</li>
+</ol>
+
+<div class="shot"><div class="bar"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span class="t">Google Play Console – Production</span></div>
+<div class="side"><div class="l">Dashboard<br><b>Test and release</b><br>&nbsp;<b>Production</b><br>&nbsp;Testing<br>Monitor<br>Grow</div>
+<div class="m"><div style="text-align:right"><span class="btn hl">Create new release</span></div>
+<div class="lbl">App bundles</div><div class="field"><span class="btn2 hl">Upload</span> &nbsp; app-release.aab · 15 (1.0.7)</div>
+<div class="lbl">Release notes</div><div class="field hl" style="height:40px">&lt;en-US&gt; Bug fixes and improvements. &lt;/en-US&gt;</div>
+<div style="text-align:right"><span class="btn2">Save</span> &nbsp; <span class="btn hl">Next</span></div></div></div></div>
+<div class="cap">Figure 5: Create a release, upload the .aab file, fill in the release notes, then click Next and send the changes for review.</div>
+
+<div class="ok">Google usually reviews an update within a few hours to 3 days. The status is shown under <b>Publishing overview</b>.</div>
+
+<h2>A3. Common problems</h2>
+<table>
+<tr><th>Error</th><th>Fix</th></tr>
+<tr><td>"Version code 15 has already been used"</td><td>Raise the number after the <b>+</b> in pubspec.yaml and build again.</td></tr>
+<tr><td>"You uploaded an APK or Android App Bundle that was signed in debug mode"</td><td>A <code>key.properties</code> or <code>.jks</code> file is missing. See the Important box above.</td></tr>
+<tr><td>"Signed with the wrong key"</td><td>Use <code>keystore/carzzi-upload.jks</code>, the key registered in Play Console under App integrity.</td></tr>
+<tr><td>Target API level warning</td><td>Update Flutter and raise <code>targetSdk</code> in <code>android/app/build.gradle.kts</code>.</td></tr>
+</table>
+
+<h2>A4. Checklist</h2>
+<ol>
+<li>Version raised in pubspec.yaml (the same number works for iOS and Android)</li>
+<li>Signing files present (<code>key.properties</code> and <code>.jks</code>)</li>
+<li><code>flutter build appbundle --release</code> finished without errors</li>
+<li>.aab file uploaded to Production (or Internal testing) with release notes</li>
+<li>Changes sent for review</li>
+<li>Same steps repeated for the other app</li>
+</ol>
 </body></html>
