@@ -1,7 +1,6 @@
 import api from './api';
 import { UserRole } from '@/store/authStore';
-import { auth, googleProvider } from '../config/firebase';
-import { signInWithPopup } from 'firebase/auth';
+import { getGoogleAccessToken } from '../lib/googleOAuth';
 import {
   clearMemoryAccessToken,
   setMemoryAccessToken,
@@ -148,11 +147,10 @@ export const authService = {
     },
     googleLogin: async (options?: { signupIfMissing?: boolean }) => {
         try {
-            const result = await signInWithPopup(auth, googleProvider);
-            const idToken = await result.user.getIdToken();
+            const accessToken = await getGoogleAccessToken();
 
             const response = await api.post('/auth/google', {
-                idToken,
+                accessToken,
                 signupIfMissing: options?.signupIfMissing ?? false,
             });
 

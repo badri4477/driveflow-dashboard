@@ -6,7 +6,6 @@ import PendingPhoneSignup from '../models/PendingPhoneSignup.js';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { sendEmail } from '../utils/emailService.js';
-import admin from '../config/firebase.js';
 import generateToken from '../utils/generateToken.js';
 import {
   clearAuthCookie,
@@ -960,12 +959,41 @@ export const loginUser = async (req, res) => {
   }
 };
 
+// Google OAuth (Google Identity Services) — replaces Firebase Auth sign-in.
+// The web client sends an OAuth access token; we check with Google that it
+// was issued to OUR client ID and that the email is verified.
+const GOOGLE_CLIENT_ID =
+  process.env.GOOGLE_CLIENT_ID ||
+  '295776629143-ivhmtl6mfn6c5c5naeu4hro33in13h61.apps.googleusercontent.com';
+
+const verifyGoogleAccessToken = async (accessToken) => {
+  if (!accessToken || typeof accessToken !== 'string') throw new Error('Missing Google token');
+  const infoRes = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
+  );
+  if (!infoRes.ok) throw new Error('Google token rejected');
+  const info = await infoRes.json();
+  if (info.aud !== GOOGLE_CLIENT_ID && info.azp !== GOOGLE_CLIENT_ID) {
+    throw new Error('Google token issued to another app');
+  }
+  if (!info.email || String(info.email_verified) !== 'true') {
+    throw new Error('Google email not verified');
+  }
+  let profile = {};
+  try {
+    const p = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (p.ok) profile = await p.json();
+  } catch { /* name/picture are optional */ }
+  return { email: info.email, name: profile.name || '', picture: profile.picture || '' };
+};
+
 export const googleLogin = async (req, res) => {
-  const { idToken, signupIfMissing } = req.body;
+  const { accessToken, signupIfMissing } = req.body;
 
   try {
-    const decodedToken = await admin.auth().verifyIdToken(idToken);
-    const { email, name, picture } = decodedToken;
+    const { email, name, picture } = await verifyGoogleAccessToken(accessToken);
     const normalizedEmail = email.toLowerCase();
 
     let user = await User.findOne({ email: normalizedEmail });
@@ -982,7 +1010,7 @@ export const googleLogin = async (req, res) => {
       }
 
       user = await User.create({
-        name,
+        name: name || normalizedEmail.split('@')[0],
         email: normalizedEmail,
         password: crypto.randomBytes(16).toString('hex'),
         role: 'customer',
